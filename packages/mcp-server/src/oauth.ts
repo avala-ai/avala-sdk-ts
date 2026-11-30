@@ -80,6 +80,10 @@ export class HostedOAuthError extends Error {
 }
 
 interface BrokerDependencies {
+  /** Algorithms explicitly trusted for this issuer. Existing issuers default to RS256. */
+  subjectSigningAlgorithms?: readonly string[];
+  /** Exact retiring issuer key ID. Required only while both algorithms are enabled. */
+  transitionRsaKid?: string;
   /** Local resolver in tests; production defaults to the issuer's remote JWKS. */
   jwks?: JWTVerifyGetKey;
   fetch?: typeof globalThis.fetch;
@@ -88,6 +92,45 @@ interface BrokerDependencies {
   timeoutMs?: number;
   /** Bounded test override; production admits 128 unique exchanges at once. */
   maxInFlightExchanges?: number;
+}
+
+// Node and Worker construct their broker without these dependencies. Activating
+// another algorithm requires a separately reviewed change to the hosted source.
+function signingPolicy(dependencies: BrokerDependencies): {
+  algorithms: string[];
+  retiringKid?: string;
+} {
+  const algorithms =
+    dependencies.subjectSigningAlgorithms === undefined
+      ? ["RS256"]
+      : dependencies.subjectSigningAlgorithms;
+  if (
+    !Array.isArray(algorithms) ||
+    algorithms.length === 0 ||
+    algorithms.length > 2 ||
+    new Set(algorithms).size !== algorithms.length ||
+    !algorithms.every((alg) => alg === "RS256" || alg === "ES256")
+  ) {
+    throw new Error(
+      "subjectSigningAlgorithms must contain RS256, ES256, or both.",
+    );
+  }
+
+  const retiringKid = dependencies.transitionRsaKid;
+  if (algorithms.length === 2) {
+    if (
+      typeof retiringKid !== "string" ||
+      !retiringKid ||
+      retiringKid.trim() !== retiringKid ||
+      retiringKid.length > 128
+    ) {
+      throw new Error("Dual verification requires a retiring RSA key ID.");
+    }
+  } else if (retiringKid !== undefined) {
+    throw new Error("A retiring RSA key ID requires dual verification.");
+  }
+
+  return { algorithms: [...algorithms], retiringKid };
 }
 
 interface VerifiedSubject {
@@ -364,6 +407,7 @@ function classifyTokenEndpointFailure(
  */
 export class Auth0OnBehalfOfBroker implements OAuthTokenBroker {
   private readonly config: ValidatedHostedOAuthConfig;
+  private readonly signing: ReturnType<typeof signingPolicy>;
   private readonly getKey: JWTVerifyGetKey;
   private readonly fetchImpl: typeof globalThis.fetch;
   private readonly now: () => number;
@@ -377,6 +421,7 @@ export class Auth0OnBehalfOfBroker implements OAuthTokenBroker {
     dependencies: BrokerDependencies = {},
   ) {
     this.config = validateHostedOAuthConfig(config);
+    this.signing = signingPolicy(dependencies);
     // Workers requires the global receiver even when fetch is stored on a broker.
     this.fetchImpl = dependencies.fetch ?? globalThis.fetch.bind(globalThis);
     this.now = dependencies.now ?? Date.now;
@@ -401,7 +446,7 @@ export class Auth0OnBehalfOfBroker implements OAuthTokenBroker {
         "OAuth broker concurrency must be an integer from 1 to 1000 exchanges.",
       );
     }
-    this.getKey =
+    const resolveKey: JWTVerifyGetKey =
       dependencies.jwks ??
       createRemoteJWKSet(this.config.jwksUrl, {
         timeoutDuration: this.timeoutMs,
@@ -414,6 +459,29 @@ export class Auth0OnBehalfOfBroker implements OAuthTokenBroker {
             }
           : {}),
       });
+    this.getKey = (header, token) => {
+      // The candidate EC issuer must distinguish MCP access tokens from ID tokens
+      // and identify its rotating key (#26437 P4, RFC 9068 sections 2.1 and 4).
+      const { alg, kid, typ } = header;
+      const retiringKid = this.signing.retiringKid;
+      // Reserve the retiring key ID for RSA and require it on every RSA token during overlap.
+      if (
+        retiringKid !== undefined &&
+        (alg === "RS256" ? kid !== retiringKid : kid === retiringKid)
+      ) {
+        throw new HostedOAuthError("invalid_token");
+      }
+      if (
+        alg === "ES256" &&
+        (typeof kid !== "string" ||
+          !kid.trim() ||
+          typeof typ !== "string" ||
+          !["at+jwt", "application/at+jwt"].includes(typ.toLowerCase()))
+      ) {
+        throw new HostedOAuthError("invalid_token");
+      }
+      return resolveKey(header, token);
+    };
   }
 
   async exchange(subjectToken: string): Promise<OAuthExchangeResult> {
@@ -467,14 +535,15 @@ export class Auth0OnBehalfOfBroker implements OAuthTokenBroker {
   ): Promise<VerifiedSubject> {
     let payload: JWTPayload;
     try {
-      ({ payload } = await jwtVerify(subjectToken, this.getKey, {
-        algorithms: ["RS256"],
+      const verified = await jwtVerify(subjectToken, this.getKey, {
+        algorithms: this.signing.algorithms,
         issuer: this.config.authorizationServer,
         audience: this.config.resource,
         requiredClaims: ["sub", "exp", "iat", "scope", "permissions"],
         clockTolerance: CLOCK_TOLERANCE_SECONDS,
         currentDate: new Date(this.now()),
-      }));
+      });
+      payload = verified.payload;
     } catch (error) {
       throw classifyVerificationFailure(error);
     }

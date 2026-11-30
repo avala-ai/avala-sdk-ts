@@ -49,7 +49,7 @@ const CONFIG: HostedOAuthConfig = {
 
 interface TokenOverrides {
   issuer: string;
-  audience: string;
+  audience: string | string[];
   subject: string;
   issuedAt: number;
   expiresAt: number;
@@ -57,7 +57,9 @@ interface TokenOverrides {
   permissions: unknown;
   confirmation?: unknown;
   authTime?: unknown;
-  algorithm: "RS256" | "PS256";
+  algorithm: "RS256" | "PS256" | "ES256";
+  kid?: string;
+  type?: string;
 }
 
 let privateKey: CryptoKey;
@@ -90,6 +92,8 @@ async function subjectToken(
     scope: "datasets.read projects.read unconfigured.read",
     permissions: ["datasets.read", "projects.read", "unconfigured.read"],
     algorithm: "RS256",
+    kid: "primary",
+    type: overrides.algorithm === "ES256" ? "at+jwt" : "JWT",
     ...overrides,
   };
   return new SignJWT({
@@ -98,7 +102,11 @@ async function subjectToken(
     ...(claims.confirmation === undefined ? {} : { cnf: claims.confirmation }),
     ...(claims.authTime === undefined ? {} : { auth_time: claims.authTime }),
   })
-    .setProtectedHeader({ alg: claims.algorithm, kid: "primary", typ: "JWT" })
+    .setProtectedHeader({
+      alg: claims.algorithm,
+      kid: claims.kid,
+      typ: claims.type,
+    })
     .setIssuer(claims.issuer)
     .setAudience(claims.audience)
     .setSubject(claims.subject)
@@ -530,4 +538,159 @@ describe("Auth0 on-behalf-of token exchange", () => {
       kind: "temporarily_unavailable",
     });
   });
+});
+
+// Issue #26437 P4: release verifiers first, then remove RSA trust after the issuer drain.
+describe("issuer signing-key transition", () => {
+  it("binds the configured algorithms, issuer and audience across rollover and retirement", async () => {
+    const keys = await generateKeyPair("ES256");
+    const rsa = await generateKeyPair("RS256");
+    const jwks = createLocalJWKSet({
+      keys: [
+        { ...(await exportJWK(keys.publicKey)), alg: "ES256", kid: "ec" },
+        { ...(await exportJWK(keys.publicKey)), alg: "ES256", kid: "primary" },
+        { ...(await exportJWK(rsa.publicKey)), alg: "RS256", kid: "primary" },
+        { ...(await exportJWK(rsa.publicKey)), alg: "RS256", kid: "other-rsa" },
+      ],
+    });
+    const ecToken = await subjectToken(
+      { algorithm: "ES256", kid: "ec" },
+      keys.privateKey,
+    );
+    const rsaToken = await subjectToken(
+      { audience: [CONFIG.resource, CONFIG.authorizationServer + "userinfo"] },
+      rsa.privateKey,
+    );
+    const siblingToken = await subjectToken(
+      { kid: "other-rsa" },
+      rsa.privateKey,
+    );
+    for (const [policy, admitEC, admitRSA] of [
+      [undefined, false, true],
+      [["RS256", "ES256"], true, true],
+      [["ES256"], true, false],
+      [["ES256", "RS256"], true, true],
+      [["RS256"], false, true],
+    ] as const) {
+      const fetch = vi.fn(async () => successfulResponse());
+      const broker = new Auth0OnBehalfOfBroker(
+        CONFIG,
+        {
+          jwks, fetch, now: () => NOW_MILLISECONDS,
+          subjectSigningAlgorithms: policy,
+          transitionRsaKid: policy?.length === 2 ? "primary" : undefined,
+        },
+      );
+      for (const [token, permitted] of [
+        [ecToken, admitEC],
+        [rsaToken, admitRSA],
+      ] as const) {
+        if (permitted)
+          await expect(broker.exchange(token)).resolves.toMatchObject({
+            subject: SUBJECT,
+          });
+        else
+          await expect(broker.exchange(token)).rejects.toMatchObject({
+            kind: "invalid_token",
+          });
+      }
+      for (const override of [
+        { issuer: "https://other.invalid/" },
+        { audience: CONFIG.apiAudience },
+        ...(policy?.length === 2 ? [{ kid: "primary" }] : []),
+        { kid: undefined },
+        { type: "JWT" },
+        { type: undefined },
+      ]) {
+        const token = await subjectToken(
+          { algorithm: "ES256", kid: "ec", ...override },
+          keys.privateKey,
+        );
+        await expect(broker.exchange(token)).rejects.toMatchObject({
+          kind: "invalid_token",
+        });
+      }
+      if (policy?.length === 2 || !admitRSA)
+        await expect(broker.exchange(siblingToken)).rejects.toMatchObject({
+          kind: "invalid_token",
+        });
+      expect(fetch).toHaveBeenCalledTimes(Number(admitEC) + Number(admitRSA));
+    }
+  });
+
+  it("refuses dual verification without a retiring key and single-algorithm mode with a stale key setting", () => {
+    expect(() =>
+      new Auth0OnBehalfOfBroker(CONFIG, {
+        subjectSigningAlgorithms: ["RS256", "ES256"],
+      }),
+    ).toThrow();
+    expect(() =>
+      new Auth0OnBehalfOfBroker(CONFIG, {
+        subjectSigningAlgorithms: ["ES256"],
+        transitionRsaKid: "old",
+      }),
+    ).toThrow();
+  });
+
+  it.each([[""], ["HS256"], ["PS256"], ["ES256", "ES256"]])(
+    "refuses invalid issuer policy %s",
+    (...algorithms) => {
+      expect(() =>
+        new Auth0OnBehalfOfBroker(CONFIG, {
+          subjectSigningAlgorithms: algorithms,
+        }),
+      ).toThrow();
+    },
+  );
+});
+
+// #26437 P4: discover the published replacement kid after the broker's refresh cooldown.
+it("refreshes issuer JWKS for a newly published EC signing key", async () => {
+  let clock = NOW_MILLISECONDS;
+  vi.spyOn(Date, "now").mockImplementation(() => clock);
+  const old = await generateKeyPair("RS256");
+  const next = await generateKeyPair("ES256");
+  const published = [
+    { ...(await exportJWK(old.publicKey)), kid: "primary", alg: "RS256" },
+  ];
+  let jwksReads = 0;
+  const broker = new Auth0OnBehalfOfBroker(
+    CONFIG,
+    {
+      subjectSigningAlgorithms: ["RS256", "ES256"],
+      transitionRsaKid: "primary",
+      now: () => clock,
+      fetch: async (url) => {
+        if (
+          String(url) ===
+          CONFIG.authorizationServer + ".well-known/jwks.json"
+        ) {
+          jwksReads++;
+          return Response.json({ keys: published });
+        }
+        expect(String(url)).toBe(CONFIG.authorizationServer + "oauth/token");
+        return successfulResponse();
+      },
+    },
+  );
+  await expect(
+    broker.exchange(await subjectToken({}, old.privateKey)),
+  ).resolves.toMatchObject({ subject: SUBJECT });
+  published.push({
+    ...(await exportJWK(next.publicKey)),
+    kid: "next",
+    alg: "ES256",
+  });
+  const token = await subjectToken(
+    { algorithm: "ES256", kid: "next" },
+    next.privateKey,
+  );
+  await expect(broker.exchange(token)).rejects.toMatchObject({
+    kind: "invalid_token",
+  });
+  clock += 31_000;
+  await expect(broker.exchange(token)).resolves.toMatchObject({
+    subject: SUBJECT,
+  });
+  expect(jwksReads).toBe(2);
 });

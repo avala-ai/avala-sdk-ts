@@ -72,6 +72,8 @@ describe.skipIf(Number(process.versions.node.split(".")[0]) < 22)(
     let worker: Miniflare;
     let signingKey: CryptoKey;
     let jwk: Awaited<ReturnType<typeof exportJWK>>;
+    let ecJwk: Awaited<ReturnType<typeof exportJWK>>;
+    let ecSigningKey: CryptoKey;
     let observations: ObservedRequest[] = [];
     let exchanges: URLSearchParams[] = [];
     let permissionStatus = 200;
@@ -128,7 +130,9 @@ describe.skipIf(Number(process.versions.node.split(".")[0]) < 22)(
             const url = new URL(request.url);
             requestedUrls.push(url.href);
             if (url.href === `${ISSUER}.well-known/jwks.json`) {
-              return miniflareModule.Response.json({ keys: [jwk] });
+              return miniflareModule.Response.json({
+                keys: [jwk, ecJwk, { ...jwk, kid: "rsa-sibling" }],
+              });
             }
             if (url.href === `${ISSUER}oauth/token`) {
               exchanges.push(new URLSearchParams(await request.text()));
@@ -377,6 +381,13 @@ describe.skipIf(Number(process.versions.node.split(".")[0]) < 22)(
         ...(await exportJWK(keys.publicKey)),
         kid: "worker-test",
         alg: "RS256",
+      };
+      const ecKeys = await generateKeyPair("ES256");
+      ecSigningKey = ecKeys.privateKey;
+      ecJwk = {
+        ...(await exportJWK(ecKeys.publicKey)),
+        kid: "worker-ec",
+        alg: "ES256",
       };
       worker = await makeWorker("true");
       await worker.ready;
@@ -643,6 +654,57 @@ describe.skipIf(Number(process.versions.node.split(".")[0]) < 22)(
         ),
       ).toBe(true);
     });
+
+    // #26437 verifier-first delivery keeps the deployed Worker RS256-only.
+    it(
+      "keeps the deployed issuer policy pinned despite candidate rotation bindings",
+      async () => {
+        const ecWorker = await makeWorker("true", {
+          AVALA_MCP_OAUTH_SIGNING_ALGORITHMS: "RS256 ES256",
+          AVALA_MCP_OAUTH_TRANSITION_RS256_KID: "worker-test",
+        });
+        try {
+          for (const [alg, kid, key, status] of [
+            ["ES256", "worker-ec", ecSigningKey, 401],
+            ["RS256", "worker-test", signingKey, 200],
+            ["RS256", "rsa-sibling", signingKey, 200],
+          ] as const) {
+            const token = await new SignJWT({
+              scope: "datasets.read",
+              permissions: ["datasets.read"],
+            })
+              .setProtectedHeader({
+                alg,
+                kid,
+                typ: alg === "RS256" ? "JWT" : "at+jwt",
+              })
+              .setIssuer(ISSUER)
+              .setAudience(
+                alg === "RS256" ? [RESOURCE, ISSUER + "userinfo"] : RESOURCE,
+              )
+              .setSubject("worker-ec-fixture")
+              .setIssuedAt()
+              .setExpirationTime("5m")
+              .sign(key);
+            const response = await post(
+              rpc("tools/list"),
+              {
+                "X-Avala-Api-Key": "",
+                Authorization: `Bearer ${token}`,
+              },
+              ecWorker,
+            );
+            const body = await response.text();
+            expect(response.status).toBe(status);
+            if (status === 200) expect(body).toContain('"tools"');
+          }
+          expect(exchanges).toHaveLength(2);
+        } finally {
+          await ecWorker.dispose();
+        }
+      },
+      60_000,
+    );
 
     // Accepted contracts: the October 2 deployment snapshot in the candidate
     // report; oauth.test.ts's JWT/OBO intersection; tools/operationProposals.test.ts
