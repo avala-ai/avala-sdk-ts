@@ -46,6 +46,35 @@ describe("signup", () => {
     expect(result.apiKey).toBe("a1b2c3");
   });
 
+  it("uses the public HTTPS signup endpoint in a Worker without process", async () => {
+    // Issue #26437 P6 includes Worker and SDK signup compatibility at the API cutover.
+    mockFetch({ ok: true, status: 201, json: () => Promise.resolve(SIGNUP_RESPONSE) });
+    vi.stubGlobal("process", undefined);
+    try {
+      await signup({ email: "trial@example.invalid", password: "synthetic" });
+      expect(vi.mocked(fetch).mock.calls[0][0]).toBe("https://api.avala.ai/api/v1/signup/");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("uses the Node environment endpoint unless signup supplies an explicit URL", async () => {
+    vi.stubEnv("AVALA_BASE_URL", "https://tenant.example.invalid");
+    mockFetch({ ok: true, status: 201, json: () => Promise.resolve(SIGNUP_RESPONSE) });
+    try {
+      const credentials = { email: "trial@example.invalid", password: "synthetic" };
+      await signup(credentials);
+      await signup({ ...credentials, baseUrl: BASE_URL });
+      expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+        "https://tenant.example.invalid/signup/",
+        BASE_URL + "/signup/",
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("sends optional fields when provided", async () => {
     mockFetch({ ok: true, status: 201, json: () => Promise.resolve(SIGNUP_RESPONSE) });
     await signup({

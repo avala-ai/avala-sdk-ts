@@ -93,7 +93,7 @@ export async function signup(options: SignupOptions): Promise<SignupResponse> {
   // var like AVALA_BASE_URL=http://evil.example.com would otherwise leak it.
   // resolveBaseUrl enforces https: unless AVALA_ALLOW_INSECURE_BASE_URL=true
   // and the host is localhost.
-  const rawBaseUrl = options.baseUrl ?? process.env.AVALA_BASE_URL ?? DEFAULT_BASE_URL;
+  const rawBaseUrl = options.baseUrl ?? globalThis.process?.env?.AVALA_BASE_URL ?? DEFAULT_BASE_URL;
   const baseUrl = resolveBaseUrl(rawBaseUrl);
   const timeout = options.timeout ?? DEFAULT_TIMEOUT;
 
