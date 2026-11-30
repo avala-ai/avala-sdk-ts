@@ -70,6 +70,7 @@ const server = createAvalaMcpHttpServer({
     buildSha: process.env.AVALA_MCP_BUILD_SHA ?? "unknown",
     releaseTag: process.env.AVALA_MCP_RELEASE_TAG ?? "local",
   },
+  oauthEs256Profile: process.env.AVALA_MCP_OAUTH_ES256_PROFILE,
   oauth: {
     resource: requiredEnvironment("AVALA_MCP_OAUTH_RESOURCE"),
     authorizationServer: requiredEnvironment("AVALA_MCP_OAUTH_ISSUER"),

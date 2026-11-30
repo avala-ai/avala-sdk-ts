@@ -10,7 +10,7 @@ import {
 } from "vitest";
 import { connect } from "node:net";
 import type { AddressInfo } from "node:net";
-import type { IncomingMessage, Server } from "node:http";
+import { Server, type IncomingMessage } from "node:http";
 import { AvalaError, type Avala } from "@avala-ai/sdk";
 import toolsetScopes from "../toolset-scopes.json";
 import type { HostedInvocationEvent } from "../src/readAudit.js";
@@ -211,6 +211,33 @@ function closeServer(server: Server): Promise<void> {
     server.closeIdleConnections();
   });
 }
+
+// #26437: refuse a mismatched opt-in profile before the shipping Node listener starts.
+it("applies the process signing profile before reporting healthy", async () => {
+  const listen = vi.spyOn(Server.prototype, "listen").mockImplementation(() => {
+    throw new Error("unexpected listener startup");
+  });
+  try {
+    vi.stubEnv(
+      "AVALA_MCP_INTERNAL_CLIENT_SECRET",
+      VALID_INTERNAL_CLIENT_SECRET,
+    );
+    vi.stubEnv("AVALA_MCP_OAUTH_ISSUER", TEST_OAUTH.authorizationServer);
+    vi.stubEnv("AVALA_MCP_OAUTH_RESOURCE", TEST_OAUTH.resource);
+    vi.stubEnv("AVALA_MCP_OAUTH_API_AUDIENCE", TEST_OAUTH.apiAudience);
+    vi.stubEnv("AVALA_MCP_OAUTH_CLIENT_ID", TEST_OAUTH.clientId);
+    vi.stubEnv("AVALA_MCP_OAUTH_CLIENT_SECRET", TEST_OAUTH.clientSecret);
+    vi.stubEnv("AVALA_MCP_OAUTH_SCOPES", BEARER_SCOPE);
+    vi.stubEnv("AVALA_MCP_OAUTH_ES256_PROFILE", "{}");
+    await expect(import("../src/http.js")).rejects.toThrow(
+      "Invalid MCP ES256 signing profile",
+    );
+    expect(listen).not.toHaveBeenCalled();
+  } finally {
+    listen.mockRestore();
+    vi.unstubAllEnvs();
+  }
+});
 
 describe("extractCredential", () => {
   it("accepts X-Avala-Api-Key verbatim (Django decides validity)", () => {

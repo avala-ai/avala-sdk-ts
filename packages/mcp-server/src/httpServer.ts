@@ -36,6 +36,7 @@ import {
   PROTECTED_RESOURCE_METADATA_PATH,
   PROTECTED_RESOURCE_METADATA_ROOT_PATH,
   bearerChallenge,
+  hostedSubjectSigningPolicy,
   protectedResourceMetadata,
   protectedResourceMetadataUrl,
   validateHostedOAuthConfig,
@@ -80,6 +81,8 @@ export interface AvalaMcpHttpOptions {
   invocationObserver?: InvocationObserver;
   /** Fail-closed OAuth resource and Auth0 OBO configuration. */
   oauth: HostedOAuthConfig;
+  /** Optional issuer-bound ES256 deployment profile. */
+  oauthEs256Profile?: string;
   /** Injectable token broker for deterministic transport tests. */
   oauthBroker?: OAuthTokenBroker;
   /**
@@ -498,8 +501,12 @@ export function createAvalaMcpHttpServer(options: AvalaMcpHttpOptions): Server {
   const oauthConfig = validateHostedOAuthConfig(options.oauth);
   const oauthMetadata = protectedResourceMetadata(oauthConfig);
   const oauthMetadataUrl = protectedResourceMetadataUrl(oauthConfig.resource);
+  const policy = hostedSubjectSigningPolicy(
+    options.oauthEs256Profile,
+    oauthConfig,
+  );
   const oauthBroker =
-    options.oauthBroker ?? new Auth0OnBehalfOfBroker(oauthConfig);
+    options.oauthBroker ?? new Auth0OnBehalfOfBroker(oauthConfig, policy);
   const createClient =
     options.createClient ??
     ((apiKey: string, clientName: string, forwardedClientIp: string) =>

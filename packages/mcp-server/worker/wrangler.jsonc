@@ -13,6 +13,7 @@
     "AVALA_MCP_ROUTING_MODE": "isolated",
     "AVALA_MCP_AWS_ORIGIN_ROUTE_URL": "https://mcp.invalid",
     "AVALA_BASE_URL": "https://api.invalid",
+    "AVALA_MCP_OAUTH_ES256_PROFILE": "legacy",
     "AVALA_MCP_OAUTH_RESOURCE": "https://mcp.invalid/mcp",
     "AVALA_MCP_OAUTH_ISSUER": "https://identity.invalid/",
     "AVALA_MCP_OAUTH_API_AUDIENCE": "https://api.invalid/",

@@ -73,6 +73,7 @@ function configuredHandler(env: Env): ExportedHandler {
       buildSha: env.AVALA_MCP_BUILD_SHA,
       releaseTag: env.AVALA_MCP_RELEASE_TAG,
     },
+    oauthEs256Profile: env.AVALA_MCP_OAUTH_ES256_PROFILE,
     oauth: {
       resource: env.AVALA_MCP_OAUTH_RESOURCE,
       authorizationServer: env.AVALA_MCP_OAUTH_ISSUER,
@@ -112,6 +113,15 @@ export default {
   ): Promise<Response> {
     if (env.AVALA_MCP_WORKER_ENABLED !== "true") return unavailable();
     if (!["isolated", "aws-origin-route"].includes(env.AVALA_MCP_ROUTING_MODE))
+      return unavailable();
+
+    // The retained origin runs a separately pinned verifier. An EC policy
+    // applies only in isolated mode, where every OAuth request uses this broker.
+    if (
+      env.AVALA_MCP_ROUTING_MODE === "aws-origin-route" &&
+      env.AVALA_MCP_OAUTH_ES256_PROFILE !== undefined &&
+      env.AVALA_MCP_OAUTH_ES256_PROFILE !== "legacy"
+    )
       return unavailable();
 
     // The Node bridge drops a bare '?'. Reject retained noncanonical targets

@@ -20,6 +20,7 @@ import {
   HostedOAuthError,
   PROTECTED_RESOURCE_METADATA_PATH,
   bearerChallenge,
+  hostedSubjectSigningPolicy,
   protectedResourceMetadata,
   protectedResourceMetadataUrl,
   validateHostedOAuthConfig,
@@ -542,6 +543,34 @@ describe("Auth0 on-behalf-of token exchange", () => {
 
 // Issue #26437 P4: release verifiers first, then remove RSA trust after the issuer drain.
 describe("issuer signing-key transition", () => {
+  it("refuses stale or malformed profile pins before selecting a new signer", () => {
+    const profile = {
+      issuer: CONFIG.authorizationServer,
+      clientId: CONFIG.clientId,
+      resource: CONFIG.resource,
+      apiAudience: CONFIG.apiAudience,
+    };
+    for (const key of Object.keys(profile)) {
+      expect(() =>
+        hostedSubjectSigningPolicy(
+          JSON.stringify({ ...profile, [key]: "different" }),
+          CONFIG,
+        ),
+      ).toThrow();
+    }
+    for (const malformed of [
+      "",
+      "null",
+      "{",
+      "{}",
+      JSON.stringify({ ...profile, unexpected: true }),
+    ]) {
+      expect(() => hostedSubjectSigningPolicy(malformed, CONFIG)).toThrow();
+    }
+    expect(hostedSubjectSigningPolicy(undefined, CONFIG)).toEqual({});
+    expect(hostedSubjectSigningPolicy("legacy", CONFIG)).toEqual({});
+  });
+
   it("binds the configured algorithms, issuer and audience across rollover and retirement", async () => {
     const keys = await generateKeyPair("ES256");
     const rsa = await generateKeyPair("RS256");

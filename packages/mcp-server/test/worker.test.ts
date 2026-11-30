@@ -655,19 +655,43 @@ describe.skipIf(Number(process.versions.node.split(".")[0]) < 22)(
       ).toBe(true);
     });
 
-    // #26437 verifier-first delivery keeps the deployed Worker RS256-only.
-    it(
-      "keeps the deployed issuer policy pinned despite candidate rotation bindings",
-      async () => {
+    // #26437: the reviewed signing policy must apply at the workerd HTTP entry.
+    // Each explicit profile binds to the deployment's four independent OAuth values.
+    const ecProfile = {
+      issuer: ISSUER,
+      resource: RESOURCE,
+      clientId: "test-client-id",
+      apiAudience: API + "/",
+    };
+    it.each([
+      { name: "legacy", profile: undefined, expected: [401, 200, 200] },
+      {
+        name: "overlap",
+        profile: { ...ecProfile, retiringRsaKid: "worker-test" },
+        expected: [200, 200, 401],
+      },
+      { name: "EC-only", profile: ecProfile, expected: [200, 401, 401] },
+      {
+        name: "foreign issuer",
+        profile: { ...ecProfile, issuer: "https://other.example/" },
+        expected: [503, 503, 503],
+      },
+    ])(
+      "enforces the $name deployment profile",
+      async ({ profile, expected }) => {
         const ecWorker = await makeWorker("true", {
+          // Legacy experimental inputs never activate a signing profile.
           AVALA_MCP_OAUTH_SIGNING_ALGORITHMS: "RS256 ES256",
           AVALA_MCP_OAUTH_TRANSITION_RS256_KID: "worker-test",
+          ...(profile
+            ? { AVALA_MCP_OAUTH_ES256_PROFILE: JSON.stringify(profile) }
+            : {}),
         });
         try {
           for (const [alg, kid, key, status] of [
-            ["ES256", "worker-ec", ecSigningKey, 401],
-            ["RS256", "worker-test", signingKey, 200],
-            ["RS256", "rsa-sibling", signingKey, 200],
+            ["ES256", "worker-ec", ecSigningKey, expected[0]],
+            ["RS256", "worker-test", signingKey, expected[1]],
+            ["RS256", "rsa-sibling", signingKey, expected[2]],
           ] as const) {
             const token = await new SignJWT({
               scope: "datasets.read",
@@ -698,7 +722,9 @@ describe.skipIf(Number(process.versions.node.split(".")[0]) < 22)(
             expect(response.status).toBe(status);
             if (status === 200) expect(body).toContain('"tools"');
           }
-          expect(exchanges).toHaveLength(2);
+          expect(exchanges).toHaveLength(
+            expected.filter((status) => status === 200).length,
+          );
         } finally {
           await ecWorker.dispose();
         }
@@ -1295,6 +1321,11 @@ describe.skipIf(Number(process.versions.node.split(".")[0]) < 22)(
     }, 15_000);
 
     it.each([
+      {
+        AVALA_MCP_ROUTING_MODE: "aws-origin-route",
+        AVALA_MCP_AWS_ORIGIN_ROUTE_URL: new URL(RESOURCE).origin,
+        AVALA_MCP_OAUTH_ES256_PROFILE: JSON.stringify(ecProfile),
+      },
       {
         AVALA_MCP_ROUTING_MODE: "custom-domain",
         AVALA_MCP_AWS_ORIGIN_ROUTE_URL: new URL(RESOURCE).origin,

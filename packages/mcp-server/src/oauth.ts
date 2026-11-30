@@ -8,6 +8,7 @@ import {
   type JWTPayload,
 } from "jose";
 import { validateAccessToken } from "@avala-ai/sdk";
+import { z } from "zod";
 
 /** RFC 9728 metadata location for the protected `/mcp` resource. */
 export const PROTECTED_RESOURCE_METADATA_PATH =
@@ -94,8 +95,37 @@ interface BrokerDependencies {
   maxInFlightExchanges?: number;
 }
 
-// Node and Worker construct their broker without these dependencies. Activating
-// another algorithm requires a separately reviewed change to the hosted source.
+/** Match the approved EC rollout to the particular issuer and exchange deployment.
+ * The configured confidential client is independent of the MCP subject's audience.
+ */
+export function hostedSubjectSigningPolicy(
+  profile: string | undefined,
+  config: HostedOAuthConfig,
+): Pick<BrokerDependencies, "subjectSigningAlgorithms" | "transitionRsaKid"> {
+  if (profile === undefined || profile === "legacy") return {};
+  const invalid = "Invalid MCP ES256 signing profile for this deployment.";
+  let value: unknown;
+  try {
+    value = JSON.parse(profile);
+  } catch {
+    throw new Error(invalid);
+  }
+  const parsed = z
+    .strictObject({
+      issuer: z.literal(config.authorizationServer),
+      resource: z.literal(config.resource),
+      clientId: z.literal(config.clientId),
+      apiAudience: z.literal(config.apiAudience),
+      retiringRsaKid: z.string().optional(),
+    })
+    .safeParse(value);
+  if (!parsed.success) throw new Error(invalid);
+  const transitionRsaKid = parsed.data.retiringRsaKid;
+  return transitionRsaKid === undefined
+    ? { subjectSigningAlgorithms: ["ES256"] }
+    : { subjectSigningAlgorithms: ["RS256", "ES256"], transitionRsaKid };
+}
+
 function signingPolicy(dependencies: BrokerDependencies): {
   algorithms: string[];
   retiringKid?: string;

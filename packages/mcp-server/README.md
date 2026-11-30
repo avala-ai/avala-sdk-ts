@@ -225,3 +225,25 @@ by their end timestamp in a past half-open window of at most 31 days. Preserve
 currency and decimal-string precision; time is milliseconds. These reads do not
 calculate pending earnings, verify settlement, expose invoices or attribute costs
 to work batches. Organization status is stored data, not a live provider check.
+
+### Hosted subject-token signing
+
+Node HTTP and the Worker accept a deployment-specific `AVALA_MCP_OAUTH_ES256_PROFILE`.
+An absent setting or the literal `legacy` retains the existing RS256 issuer policy.
+To select P-256, supply a JSON object with the canonical issuer, exact MCP resource,
+confidential exchange client ID and downstream API audience for this deployment.
+For example, an isolated issuer could use this profile.
+
+```json
+{"issuer":"https://issuer.example/","resource":"https://mcp.example/mcp","clientId":"example-client","apiAudience":"https://api.example/","retiringRsaKid":"previous-signing-key"}
+```
+
+The optional `retiringRsaKid` permits only that RSA key during rollover. Publish
+the P-256 public key with its own ID before issuance. ES256 subjects require a
+signed access-token type (`at+jwt` or `application/at+jwt`). Remove
+`retiringRsaKid` to enforce EC-only verification after outstanding RSA tokens
+expire. Restart Node or update Worker bindings when changing the profile to
+discard cached exchanges. Select isolated Worker routing before configuring the profile.
+The retained AWS fallback verifies credentials independently, so the Worker refuses that
+routing mode with an EC profile. The pinned GCP image and captured environment require
+a reviewed successor release before enabling this setting there.
