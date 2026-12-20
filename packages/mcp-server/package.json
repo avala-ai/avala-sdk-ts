@@ -1,6 +1,6 @@
 {
   "name": "@avala-ai/mcp-server",
-  "version": "0.7.5",
+  "version": "0.8.0",
   "description": "MCP server for the Avala API",
   "type": "module",
   "repository": {
@@ -33,7 +33,7 @@
     "worker:test": "vitest run test/worker.test.ts"
   },
   "dependencies": {
-    "@avala-ai/sdk": "0.7.5",
+    "@avala-ai/sdk": "0.8.0",
     "@modelcontextprotocol/node": "^2.0.0",
     "@modelcontextprotocol/server": "^2.0.0",
     "jose": "^6.2.1",

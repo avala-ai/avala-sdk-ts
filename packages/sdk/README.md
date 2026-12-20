@@ -106,7 +106,6 @@ try {
 | `avala.storageConfigs` | `list()`, `create()`, `test()`, `delete()` | Manage cloud storage connections |
 | `avala.agents` | `list()`, `get()`, `create()`, `update()`, `delete()`, `listExecutions()`, `test()` | Manage automation agents |
 | `avala.inferenceProviders` | `list()`, `get()`, `create()`, `update()`, `delete()`, `test()` | Manage inference providers |
-| `avala.autoLabelJobs` | `list()`, `get()`, `create()`, `cancel()` | Batch auto-labeling jobs |
 | `avala.qualityTargets` | `list()`, `get()`, `create()`, `update()`, `delete()`, `evaluate()` | Project quality targets |
 | `avala.consensus` | `getSummary()`, `listScores()`, `compute()`, `getConfig()`, `updateConfig()` | Consensus scoring |
 | `avala.customerQc` | `inspectContext(target)` | Default-off pilot: read-only workflow metadata, never approval authority |

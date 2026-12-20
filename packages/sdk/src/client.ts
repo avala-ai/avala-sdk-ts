@@ -2,7 +2,6 @@ import { HttpTransport } from "./http.js";
 import { AgentsResource } from "./resources/agents.js";
 import { FleetResource } from "./resources/fleet/index.js";
 import { AnnotationIssuesResource } from "./resources/annotationIssues.js";
-import { AutoLabelJobsResource } from "./resources/autoLabelJobs.js";
 import { ConsensusResource } from "./resources/consensus.js";
 import { CustomerQcResource } from "./resources/customerQc.js";
 import { DatasetsResource } from "./resources/datasets.js";
@@ -63,7 +62,6 @@ export class Avala {
   public readonly agents: AgentsResource;
   public readonly annotationIssues: AnnotationIssuesResource;
   public readonly inferenceProviders: InferenceProvidersResource;
-  public readonly autoLabelJobs: AutoLabelJobsResource;
   public readonly qualityTargets: QualityTargetsResource;
   public readonly sequenceOutcomes: SequenceOutcomesResource;
   public readonly consensus: ConsensusResource;
@@ -133,7 +131,6 @@ export class Avala {
     this.agents = new AgentsResource(this.transport);
     this.annotationIssues = new AnnotationIssuesResource(this.transport);
     this.inferenceProviders = new InferenceProvidersResource(this.transport);
-    this.autoLabelJobs = new AutoLabelJobsResource(this.transport);
     this.qualityTargets = new QualityTargetsResource(this.transport);
     this.sequenceOutcomes = new SequenceOutcomesResource(this.transport);
     this.consensus = new ConsensusResource(this.transport);

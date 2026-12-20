@@ -18,7 +18,6 @@ export type {
   AnnotationIssue,
   AnnotationIssueMetrics,
   AnnotationIssueToolDetail,
-  AutoLabelJob,
   AvalaConfig,
   ConsensusComputeResult,
   ConsensusConfig,

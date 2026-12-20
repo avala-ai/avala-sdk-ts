@@ -6,7 +6,7 @@ describe("inferenceProviders resource", () => {
     uid: "prov-uid-001",
     name: "My Provider",
     description: "Test inference provider",
-    provider_type: "sagemaker",
+    provider_type: "http",
     config: { endpoint: "my-endpoint", region: "us-east-1" },
     is_active: true,
     project: "proj-uid-001",
@@ -42,7 +42,7 @@ describe("inferenceProviders resource", () => {
 
     expect(page.items).toHaveLength(1);
     expect(page.items[0].name).toBe("My Provider");
-    expect(page.items[0].providerType).toBe("sagemaker");
+    expect(page.items[0].providerType).toBe("http");
     expect(page.items[0].isActive).toBe(true);
     expect(page.items[0].lastTestSuccess).toBe(true);
     expect(page.hasMore).toBe(false);
@@ -63,7 +63,7 @@ describe("inferenceProviders resource", () => {
     const provider = await avala.inferenceProviders.get("prov-uid-001");
 
     expect(provider.uid).toBe("prov-uid-001");
-    expect(provider.providerType).toBe("sagemaker");
+    expect(provider.providerType).toBe("http");
     expect(provider.config).toEqual({ endpoint: "my-endpoint", region: "us-east-1" });
     expect(provider.lastTestAt).toBe("2026-01-01T00:00:00Z");
   });
@@ -83,7 +83,7 @@ describe("inferenceProviders resource", () => {
     const provider = await avala.inferenceProviders.create({
       name: "My Provider",
       description: "Test inference provider",
-      providerType: "sagemaker",
+      providerType: "http",
       config: { endpoint: "my-endpoint", region: "us-east-1" },
       project: "proj-uid-001",
     });
@@ -92,7 +92,7 @@ describe("inferenceProviders resource", () => {
 
     const callArgs = (fetch as ReturnType<typeof vi.fn>).mock.calls[0];
     const body = JSON.parse(callArgs[1].body);
-    expect(body.provider_type).toBe("sagemaker");
+    expect(body.provider_type).toBe("http");
     expect(body.config).toEqual({ endpoint: "my-endpoint", region: "us-east-1" });
     expect(body.name).toBe("My Provider");
   });

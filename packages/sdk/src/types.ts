@@ -192,26 +192,6 @@ export interface InferenceProvider {
   updatedAt: string | null;
 }
 
-export interface AutoLabelJob {
-  uid: string;
-  status: string | null;
-  modelType: string | null;
-  confidenceThreshold: number | null;
-  labels: string[];
-  dryRun: boolean;
-  totalItems: number;
-  processedItems: number;
-  successfulItems: number;
-  failedItems: number;
-  skippedItems: number;
-  progressPct: number | null;
-  errorMessage: string | null;
-  summary: Record<string, unknown> | null;
-  startedAt: string | null;
-  completedAt: string | null;
-  createdAt: string | null;
-}
-
 export interface QualityTarget {
   uid: string;
   name: string;
