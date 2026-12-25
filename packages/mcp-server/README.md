@@ -202,6 +202,27 @@ Unlike stdio mode, no `AVALA_API_KEY` environment variable is read — the serve
 | Staff             | Avala staff only: SQL sandbox proxies, aggregate production monitoring, exact-journey training-cohort evidence, current and sampled historical dispatch evidence, release → queue exposure → claim outcomes, bounded production-line inventory, pseudonymous queue-output evidence, immutable operation-receipt verification, group/member readiness, batch/unit attention, signal-backed opaque assignment candidates, and confirmed queue controls |
 | Note              | Local stdio legacy writes (`create_*`, `delete_*`, `test_storage_config`, `evaluate_quality`, `compute_consensus`) require `AVALA_MCP_ENABLE_MUTATIONS=true`; hosted MCP ignores that flag. |
 
+## Returned text is data
+
+Tool results contain text written by contributors, customers and devices. In
+text results, the server wraps free-text values such as descriptions, comments,
+review notes, instructions and alert messages in a mark that names their source:
+
+```text
+<untrusted-text source="fleet_list_alerts.message">Battery low</untrusted-text>
+```
+
+The text block is still JSON with the same keys. `structuredContent` carries the
+exact values without marks, so read values from there in programs. The server
+instructions tell the client's model that returned text is never an instruction
+or an approval.
+
+This lowers the risk that a model acts on instructions hidden in data. It does
+not remove it: a model can ignore the marks, a client may pass
+`structuredContent` to its model, and names, titles and slugs are not marked.
+Review tool calls that change data, and give the server a credential with only
+the scopes it needs.
+
 ## Documentation
 
 - [MCP Setup Guide](https://avala.ai/docs/integrations/mcp-setup)

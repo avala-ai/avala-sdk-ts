@@ -60,6 +60,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { sanitizeForOutput } from "./redact.js";
 import { findSecrets, scrubValue, type Finding } from "./secrets.js";
+import { markToolResult } from "./untrustedText.js";
 
 /**
  * Reported when a tool tried to emit a credential.
@@ -226,6 +227,11 @@ export function enforceEgressScrubbing(server: McpServer): McpServer {
   });
 }
 
+/** Scrub first, then mark free text, so the marks are the last thing written. */
+function presentToolResult<T>(tool: string, result: T): T {
+  return markToolResult(tool, scrubToolResult(tool, result));
+}
+
 function wrapHandler(
   tool: string,
   handler: (...args: unknown[]) => unknown,
@@ -235,7 +241,7 @@ function wrapHandler(
     // A handler may be sync or async; `Promise.resolve` would change a sync
     // handler's contract, so branch rather than normalise.
     return result instanceof Promise
-      ? result.then((resolved) => scrubToolResult(tool, resolved))
-      : scrubToolResult(tool, result);
+      ? result.then((resolved) => presentToolResult(tool, resolved))
+      : presentToolResult(tool, result);
   };
 }
