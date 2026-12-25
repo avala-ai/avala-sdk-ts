@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { HttpTransport } from "../src/http.js";
 import { redact, redactString } from "../src/redaction.js";
+import { signup } from "../src/signup.js";
+import keyNames from "./fixtures/redaction-key-names.json" with { type: "json" };
 
 describe("redactString", () => {
   it("passes through safe strings", () => {
@@ -31,7 +34,7 @@ describe("redactString", () => {
   });
 
   it("redacts modern hyphenated provider keys (sk-proj / sk-ant)", () => {
-    // Bug-bounty: OpenAI `sk-proj-...` and Anthropic `sk-ant-api03-...` are
+    // OpenAI `sk-proj-...` and Anthropic `sk-ant-api03-...` are
     // `-`-separated, so the underscore-keyed pattern missed them and an
     // inference `config.api_key` echoed in a `detail` string leaked.
     for (const leaky of [
@@ -87,7 +90,7 @@ describe("redactString", () => {
   });
 
   it("redacts AWS secret access key field echoes (snake_case)", () => {
-    // Reviewer P1 follow-up on PR #11315: AWS *secret* access keys are
+    // AWS *secret* access keys are
     // 40 chars of base64-ish — too generic to match standalone. Context-
     // aware redaction kicks in next to a known field name. Synthetic
     // value picked so the test fixture isn't flagged as a real key.
@@ -112,7 +115,7 @@ describe("redactString", () => {
 
 describe("HttpTransport.handleError defends against structured detail", () => {
   it("does not throw when body.detail is an object instead of a string", async () => {
-    // Codex P1 on PR #11315: a structured ``detail`` payload (some DRF
+    // A structured ``detail`` payload (some DRF
     // serializers return ``{"detail": {"field": ["error"]}}``) was
     // previously cast to ``string`` and then ``redactString`` was
     // called on it, throwing TypeError. Verify the type guard kicks in
@@ -168,7 +171,7 @@ describe("redact (recursive)", () => {
 });
 
 describe("redact (key-aware force redaction)", () => {
-  // Reviewer P1 (round 2) on PR #11315: structured bodies like
+  // Structured bodies like
   // {"aws_secret_access_key": "<40-char value>"} lost key context during
   // recursive redaction. The standalone 40-char base64-ish value is
   // intentionally too generic for the regex set, so the raw secret
@@ -229,7 +232,7 @@ describe("redact (key-aware force redaction)", () => {
   });
 
   it("force-redacts numeric secrets under sensitive keys", () => {
-    // Codex P2 follow-up on PR #11315: numeric OTPs ({"token": 123456})
+    // Numeric OTPs ({"token": 123456})
     // and short-numeric passwords ARE secrets. Previous "pass-through
     // for non-string scalars" rationale was wrong — JSON parsers
     // collapse numeric-string secrets to numbers, and OTPs are
@@ -252,9 +255,9 @@ describe("redact (key-aware force redaction)", () => {
   });
 });
 
-describe("Codex follow-ups (PR #11449)", () => {
+describe("additional credential shapes", () => {
   it("redacts AWS STS session token under aws_session_token snake_case key", () => {
-    // Codex P1: ``aws_session_token`` normalises to ``awssessiontoken``,
+    // ``aws_session_token`` normalises to ``awssessiontoken``,
     // not ``sessiontoken``. The pre-fix sensitive-key set missed it.
     const body = { detail: { aws_session_token: "FwoGZXIvYXdzECoaDExlYWtTZWNyZXRWYWx1ZQ==" } };
     const out = redact(body) as Record<string, Record<string, unknown>>;
@@ -268,14 +271,14 @@ describe("Codex follow-ups (PR #11449)", () => {
   });
 
   it("redacts Google OAuth refresh tokens (1// prefix)", () => {
-    // Codex P1: ``1//...`` shape was not in the regex set.
+    // ``1//...`` shape was not in the regex set.
     const out = redactString("Refresh failed: 1//04hPzLOLXIQEOCgYIARAAGAQSNwF-L9Irbadtoken_x9ZmVx");
     expect(out).not.toContain("1//04hPzLOLXIQEOCgYIARAAGAQSNwF");
     expect(out).toContain("[redacted]");
   });
 
   it("redacts PEM private key blocks in body strings", () => {
-    // Codex P1: PEM blocks from echoed GCP service-account JSON.
+    // PEM blocks from echoed GCP service-account JSON.
     const leaky =
       "Invalid private_key:\n" +
       "-----BEGIN RSA PRIVATE KEY-----\n" +
@@ -302,5 +305,66 @@ describe("Codex follow-ups (PR #11449)", () => {
     const body = { private_key_id: "any-shape-token-Z9" };
     const out = redact(body) as Record<string, unknown>;
     expect(out.private_key_id).toBe("[redacted]");
+  });
+});
+
+describe("redact (shared key-name list)", () => {
+  it.each(keyNames.redacted)("redacts the value of '%s'", (key) => {
+    expect(redact({ [key]: "opaque-value" })).toEqual({ [key]: "[redacted]" });
+  });
+
+  it.each(keyNames.kept)("keeps the value of '%s'", (key) => {
+    expect(redact({ [key]: "opaque-value" })).toEqual({ [key]: "opaque-value" });
+  });
+
+  it.each([
+    ['rejected {"token":123456}', 'rejected {"token":"[redacted]"}'],
+    ['{"password" : 1234, "count": 7}', '{"password" : "[redacted]", "count": 7}'],
+    ['{"device_token":-1.5e+10}', '{"device_token":"[redacted]"}'],
+    ['{"client_secret":true,"api_key":false}', '{"client_secret":"[redacted]","api_key":"[redacted]"}'],
+  ])("redacts unquoted values of sensitive fields in %j", (text, expected) => {
+    expect(redactString(text)).toBe(expected);
+  });
+
+  it.each([
+    '{"count":123456,"limit": 50,"token_count":12,"enabled":true}',
+    '{"token":null,"password": null}',
+  ])("keeps other unquoted values in %j", (text) => {
+    expect(redactString(text)).toBe(text);
+  });
+
+  it("redacts by field name inside JSON embedded in a string", () => {
+    expect(redactString('rejected {"device_token": "opaque-value", "name": "cam-1"}')).toBe(
+      'rejected {"device_token": "[redacted]", "name": "cam-1"}',
+    );
+  });
+});
+
+describe("error messages", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const callers = {
+    transport: () =>
+      new HttpTransport({ apiKey: "x", baseUrl: "https://api.example.com", timeout: 1000 }).request("POST", "/items/"),
+    signup: () => signup({ email: "dev@example.com", password: "opaque-value", baseUrl: "https://api.example.com" }),
+  };
+
+  it.each(Object.entries(callers))("%s builds the message from redacted fields", async (_name, call) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() =>
+        Promise.resolve(
+          Response.json(
+            { s3_secret_access_key: ["'opaque-value' is not valid."], name: ["This field is required."] },
+            { status: 400 },
+          ),
+        ),
+      ),
+    );
+    const error = (await call().catch((caught: unknown) => caught)) as Error & { body: unknown };
+    expect(error.message).toBe("s3_secret_access_key: [redacted]; name: This field is required.");
+    expect(JSON.stringify(error.body)).not.toContain("opaque-value");
   });
 });

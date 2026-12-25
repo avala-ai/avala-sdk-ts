@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { GetClient } from "../client.js";
+import { uuidInputSchema } from "../uuidInput.js";
 import {
   defineListOutputSchema,
   defineReadCatalogTool,
@@ -209,7 +210,7 @@ export function registerAnnotationIssueTools(
       {
         description: "Create a new annotation issue on a sequence.",
         inputSchema: z.object({
-          sequenceUid: z.string().describe("The UID of the sequence"),
+          sequenceUid: uuidInputSchema.describe("The UID of the sequence"),
           toolUid: z.string().describe("The UID of the annotation tool"),
           problemUid: z
             .string()
@@ -289,8 +290,8 @@ export function registerAnnotationIssueTools(
       {
         description: "Update an existing annotation issue.",
         inputSchema: z.object({
-          sequenceUid: z.string().describe("The UID of the sequence"),
-          issueUid: z.string().describe("The UID of the annotation issue"),
+          sequenceUid: uuidInputSchema.describe("The UID of the sequence"),
+          issueUid: uuidInputSchema.describe("The UID of the annotation issue"),
           status: z
             .enum([
               "open",
@@ -358,8 +359,8 @@ export function registerAnnotationIssueTools(
       {
         description: "Delete an annotation issue.",
         inputSchema: z.object({
-          sequenceUid: z.string().describe("The UID of the sequence"),
-          issueUid: z.string().describe("The UID of the annotation issue"),
+          sequenceUid: uuidInputSchema.describe("The UID of the sequence"),
+          issueUid: uuidInputSchema.describe("The UID of the annotation issue"),
         }),
         annotations: MUTATION_ANNOTATIONS,
         _meta: {

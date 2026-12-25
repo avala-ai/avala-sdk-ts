@@ -13,7 +13,7 @@ import {
 import { customerQcWireContext } from "./fixtures/customer-qc-context.js";
 import fixture from "./fixtures/customer-qc-journey.json";
 
-// #16353 query/inspect regression only. Real MCP protocol and SDK HTTP parsing,
+// Query/inspect regression only. Real MCP protocol and SDK HTTP parsing,
 // synthetic customer grant and upstream responses. This does not test Auth0,
 // Django tenant enforcement, a model's reasoning, or an approved QC decision.
 const API_BASE = "https://fixture.invalid/api/v1";

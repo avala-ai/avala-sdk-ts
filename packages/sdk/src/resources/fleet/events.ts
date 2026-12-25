@@ -1,4 +1,5 @@
 import type { CursorPage, FleetEvent } from "../../types.js";
+import { encodePathSegment } from "../../path.js";
 import { BaseResource } from "../base.js";
 
 export interface ListEventsOptions {
@@ -81,10 +82,10 @@ export class FleetEventsResource extends BaseResource {
   }
 
   async get(uid: string): Promise<FleetEvent> {
-    return this.http.requestSingle<FleetEvent>(`/fleet/events/${uid}/`);
+    return this.http.requestSingle<FleetEvent>(`/fleet/events/${encodePathSegment(uid, "uid")}/`);
   }
 
   async delete(uid: string): Promise<void> {
-    await this.http.request("DELETE", `/fleet/events/${uid}/`);
+    await this.http.request("DELETE", `/fleet/events/${encodePathSegment(uid, "uid")}/`);
   }
 }

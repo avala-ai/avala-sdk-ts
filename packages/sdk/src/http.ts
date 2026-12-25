@@ -6,6 +6,7 @@ import {
   ServerError,
   ValidationError,
 } from "./errors.js";
+import { CONTROL_CHARACTER_PATTERN } from "./path.js";
 import { redact, redactString } from "./redaction.js";
 import type { CursorPage, RateLimitInfo, RawPageResponse } from "./types.js";
 
@@ -177,6 +178,11 @@ function extractCursor(url: string | null): string | null {
   }
 }
 
+/** Encode the characters a URL parser may encode by itself, so both spellings compare equal. */
+function canonicalPath(path: string): string {
+  return path.replace(/[^\u0021-\u007e]+|["<>^`{|}]/g, encodeURIComponent);
+}
+
 export class HttpTransport {
   private readonly config: HttpConnectionConfig;
   private readonly credentialHeaders: Readonly<Record<string, string>>;
@@ -315,21 +321,18 @@ export class HttpTransport {
     if (path.startsWith("//") || path.startsWith("http://") || path.startsWith("https://")) {
       throw new Error("Path must be a relative API path.");
     }
-    if (path.includes("\r") || path.includes("\n")) {
+    if (CONTROL_CHARACTER_PATTERN.test(path)) {
       throw new Error("Path must not contain control characters.");
     }
 
-    // Defense-in-depth against path-traversal pivots via unescaped resource
-    // identifiers. Resource classes interpolate caller-supplied values (UIDs,
-    // slugs, owner names) into URL paths; a malicious value like "../admin"
-    // could otherwise reach a different endpoint. Reject the traversal markers
-    // here rather than auditing every interpolation site.
-    const pathOnly = path.split("?", 1)[0] ?? path;
-    const lowered = pathOnly.toLowerCase();
+    // Resource classes encode every caller-supplied value with
+    // encodePathSegment. These checks cover paths passed to the transport
+    // directly, and keep a mistake at one call site from changing the endpoint.
+    const lowered = path.toLowerCase();
     if (lowered.includes("://")) {
       throw new Error("Path must not contain a URL scheme.");
     }
-    if (pathOnly.includes("/../") || pathOnly.endsWith("/..") || pathOnly.includes("/./")) {
+    if (path.includes("/../") || path.endsWith("/..") || path.includes("/./")) {
       throw new Error("Path must not contain traversal segments.");
     }
     if (lowered.includes("%2e%2e") || lowered.includes("%2f%2e%2e")) {
@@ -338,11 +341,16 @@ export class HttpTransport {
     // Validate every decoding layer: URL parsers collapse mixed dot encodings,
     // and proxies may decode separators before routing. Preserve the original
     // path for the request; normalization here is validation only.
-    let decodedPath = pathOnly;
+    let decodedPath = path;
     let decodingDepth = 0;
     for (;;) {
       if (decodedPath.replace(/\\/g, "/").split("/").some((segment) => segment === "." || segment === "..")) {
         throw new Error("Path must not contain normalized traversal segments.");
+      }
+      // Escapes decode to single bytes here, so only the ASCII controls are
+      // meaningful: 0x80-0x9f are ordinary UTF-8 continuation bytes.
+      if (/[\u0000-\u001f\u007f]/.test(decodedPath)) {
+        throw new Error("Path must not contain control characters.");
       }
       const next = decodedPath.replace(/%([0-9a-f]{2})/gi, (_match, hex: string) => String.fromCharCode(parseInt(hex, 16)));
       if (next === decodedPath) break;
@@ -353,17 +361,37 @@ export class HttpTransport {
       }
       decodedPath = next;
     }
-    if (pathOnly.slice(1).includes("//")) {
+    if (path.slice(1).includes("//")) {
       throw new Error("Path must not contain '//' segments.");
     }
+    // Query values belong in `params`, which encodes them.
+    if (/[?#]/.test(path)) {
+      throw new Error("Path must not contain '?' or '#'.");
+    }
 
-    let url = `${this.config.baseUrl}${path}`;
+    const url = `${this.config.baseUrl}${path}`;
+    this.assertUrlKeepsPath(url, path);
     if (!params) {
       return url;
     }
 
     const searchParams = new URLSearchParams(params);
     return `${url}?${searchParams.toString()}`;
+  }
+
+  /** Parse the final URL as fetch will, and refuse it unless it addresses exactly `path`. */
+  private assertUrlKeepsPath(url: string, path: string): void {
+    const base = new URL(this.config.baseUrl);
+    const parsed = new URL(url);
+    const expected = `${base.pathname.replace(/\/+$/, "")}${path}`;
+    if (
+      parsed.origin !== base.origin ||
+      parsed.search !== "" ||
+      parsed.hash !== "" ||
+      canonicalPath(parsed.pathname) !== canonicalPath(expected)
+    ) {
+      throw new Error("Path must be sent exactly as written.");
+    }
   }
 
   async requestPage<T>(path: string, params?: Record<string, string>): Promise<CursorPage<T>> {
@@ -413,19 +441,13 @@ export class HttpTransport {
     let body: unknown;
     let message = `HTTP ${response.status}`;
     try {
-      body = await response.json();
+      // Redact before building the message, so a value is judged with the
+      // field name it was returned under and never reaches the message raw.
+      body = redact(await response.json());
       if (typeof body === "object" && body !== null) {
         if ("detail" in body) {
-          // Codex P1 on PR #11315: ``body.detail`` is not always a
-          // string. The server can return ``{"detail": {...}}`` for
-          // structured validation errors, in which case casting to
-          // ``string`` and then calling ``redactString`` below would
-          // throw ``TypeError`` (.replace undefined on non-strings)
-          // and replace the ``AvalaError`` subclass that callers
-          // expect with a runtime crash. Only adopt the detail when
-          // it actually IS a string; otherwise leave the default
-          // ``HTTP <status>`` message and let callers inspect the
-          // raw ``body``.
+          // ``detail`` may be structured. Only a string becomes the message;
+          // otherwise keep ``HTTP <status>`` and let callers read ``body``.
           const rawDetail = (body as { detail: unknown }).detail;
           if (typeof rawDetail === "string") {
             message = rawDetail;
@@ -448,13 +470,8 @@ export class HttpTransport {
       // ignore JSON parse errors
     }
 
-    // Pentest finding sdks/s3-4 (MED, CWE-200/209): the server commonly
-    // echoes parts of the request payload in 4xx/5xx ``detail`` strings
-    // (validation errors quote the offending field value). Without
-    // redaction, secrets in the request body flow directly into caller
-    // logs / Sentry / stdout via the thrown error's message and body.
+    // Second pass over the joined text, for shapes that span a field boundary.
     message = redactString(message);
-    body = redact(body);
 
     const status = response.status;
     if (status === 401) throw new AuthenticationError(message, body);

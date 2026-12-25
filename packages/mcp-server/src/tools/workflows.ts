@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { GetClient } from "../client.js";
+import { uuidInputSchema } from "../uuidInput.js";
 import {
   defineCompositeReadCatalogTool,
   registerCompositeReadCatalogTool,
@@ -363,8 +364,7 @@ export function registerWorkflowTools(
       description:
         "Get a quality picture for a project — project details, quality target breach status, and consensus scores. Up to 50 quality targets are returned; the quality-target result includes `hasMore` when additional targets were not included. Use when a user asks 'how is quality on project X?' or wants to check quality thresholds.",
       inputSchema: z.object({
-        projectUid: z
-          .string()
+        projectUid: uuidInputSchema
           .describe("The unique identifier (UUID) of the project"),
       }),
       outputSchema: projectQualitySummaryOutputSchema,

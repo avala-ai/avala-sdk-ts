@@ -2168,6 +2168,9 @@ describe("declarative MCP catalog", () => {
     expect(() =>
       renderCatalogPath("/datasets/{owner}/", { owner: "../admin" }),
     ).toThrow("not a valid URL path segment");
+    expect(() =>
+      renderCatalogPath("/datasets/{owner}/", { owner: "a\tb" }),
+    ).toThrow("not a valid URL path segment");
     expect(() => renderCatalogPath("/datasets/{owner}/", {})).toThrow(
       "must be a string or number",
     );

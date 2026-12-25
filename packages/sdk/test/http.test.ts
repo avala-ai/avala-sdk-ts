@@ -641,6 +641,39 @@ describe("HttpTransport", () => {
       expect(fetch).not.toHaveBeenCalled();
     });
 
+    it.each([
+      "/datasets/a\tb/", "/datasets/.\t./admin/", "/datasets/a\u0000b/", "/datasets/a\u000bb/",
+      "/datasets/a\u001fb/", "/datasets/a\u007fb/", "/datasets/a\u0085b/", "/datasets/a%09b/", "/datasets/a%250ab/",
+    ])("rejects control characters in path: %j", async (path) => {
+      mockFetch({ ok: true, status: 200 });
+      await expect(makeTransport().request("GET", path)).rejects.toThrow(/control characters/);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it.each(["/datasets/?limit=1", "/datasets/a#b/", "/datasets/a?b/"])(
+      "rejects query and fragment delimiters in path: %s",
+      async (path) => {
+        mockFetch({ ok: true, status: 200 });
+        await expect(makeTransport().request("GET", path)).rejects.toThrow(/'\?' or '#'/);
+        expect(fetch).not.toHaveBeenCalled();
+      },
+    );
+
+    it("rejects a path the URL parser would rewrite", async () => {
+      mockFetch({ ok: true, status: 200 });
+      await expect(makeTransport().request("GET", "/datasets\\admin/")).rejects.toThrow(/exactly as written/);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      "/datasets/%40owner/a%20b/100%25/", "/datasets/@owner/a b/", "/datasets/caf\u00e9/",
+      "/datasets/caf%C3%A9/", "/datasets/a'(b)!*~|[c]^{d}`e/",
+    ])("accepts ordinary characters in path: %s", async (path) => {
+      mockFetch({ ok: true, status: 200 });
+      await makeTransport({ baseUrl: "https://api.example.com/api/v1" }).request("GET", path, { params: { limit: "1" } });
+      expect(vi.mocked(fetch).mock.calls[0]![0]).toBe(`https://api.example.com/api/v1${path}?limit=1`);
+    });
+
     it("rejects path-traversal segments", async () => {
       const http = makeTransport();
       await expect(http.request("GET", "/datasets/../admin/")).rejects.toThrow(/traversal/);

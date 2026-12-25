@@ -1,4 +1,5 @@
 import type { CursorPage, Webhook, WebhookDelivery } from "../types.js";
+import { encodePathSegment } from "../path.js";
 import { BaseResource } from "./base.js";
 
 export interface CreateWebhookOptions {
@@ -44,7 +45,7 @@ export class WebhooksResource extends BaseResource {
   }
 
   async get(uid: string): Promise<Webhook> {
-    return this.http.requestSingle<Webhook>(`/webhooks/${uid}/`);
+    return this.http.requestSingle<Webhook>(`/webhooks/${encodePathSegment(uid, "uid")}/`);
   }
 
   async update(uid: string, options: UpdateWebhookOptions): Promise<Webhook> {
@@ -59,15 +60,15 @@ export class WebhooksResource extends BaseResource {
       const value = (options as unknown as Record<string, unknown>)[camel];
       if (value !== undefined) payload[snake] = value;
     }
-    return this.http.requestUpdate<Webhook>(`/webhooks/${uid}/`, payload);
+    return this.http.requestUpdate<Webhook>(`/webhooks/${encodePathSegment(uid, "uid")}/`, payload);
   }
 
   async delete(uid: string): Promise<void> {
-    await this.http.request("DELETE", `/webhooks/${uid}/`);
+    await this.http.request("DELETE", `/webhooks/${encodePathSegment(uid, "uid")}/`);
   }
 
   async test(uid: string): Promise<{ success: boolean }> {
-    return this.http.request("POST", `/webhooks/${uid}/test/`);
+    return this.http.request("POST", `/webhooks/${encodePathSegment(uid, "uid")}/test/`);
   }
 }
 
@@ -80,6 +81,6 @@ export class WebhookDeliveriesResource extends BaseResource {
   }
 
   async get(uid: string): Promise<WebhookDelivery> {
-    return this.http.requestSingle<WebhookDelivery>(`/webhook-deliveries/${uid}/`);
+    return this.http.requestSingle<WebhookDelivery>(`/webhook-deliveries/${encodePathSegment(uid, "uid")}/`);
   }
 }

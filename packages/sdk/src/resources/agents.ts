@@ -1,4 +1,5 @@
 import type { Agent, AgentExecution, CursorPage } from "../types.js";
+import { encodePathSegment } from "../path.js";
 import { BaseResource } from "./base.js";
 
 export interface CreateAgentOptions {
@@ -55,7 +56,7 @@ export class AgentsResource extends BaseResource {
   }
 
   async get(uid: string): Promise<Agent> {
-    return this.http.requestSingle<Agent>(`/agents/${uid}/`);
+    return this.http.requestSingle<Agent>(`/agents/${encodePathSegment(uid, "uid")}/`);
   }
 
   async update(uid: string, options: UpdateAgentOptions): Promise<Agent> {
@@ -73,21 +74,21 @@ export class AgentsResource extends BaseResource {
       const value = (options as unknown as Record<string, unknown>)[camel];
       if (value !== undefined) payload[snake] = value;
     }
-    return this.http.requestUpdate<Agent>(`/agents/${uid}/`, payload);
+    return this.http.requestUpdate<Agent>(`/agents/${encodePathSegment(uid, "uid")}/`, payload);
   }
 
   async delete(uid: string): Promise<void> {
-    await this.http.request("DELETE", `/agents/${uid}/`);
+    await this.http.request("DELETE", `/agents/${encodePathSegment(uid, "uid")}/`);
   }
 
   async listExecutions(uid: string, options?: { limit?: number; cursor?: string }): Promise<CursorPage<AgentExecution>> {
     const params: Record<string, string> = {};
     if (options?.limit !== undefined) params.limit = String(options.limit);
     if (options?.cursor) params.cursor = options.cursor;
-    return this.http.requestPage<AgentExecution>(`/agents/${uid}/executions/`, Object.keys(params).length > 0 ? params : undefined);
+    return this.http.requestPage<AgentExecution>(`/agents/${encodePathSegment(uid, "uid")}/executions/`, Object.keys(params).length > 0 ? params : undefined);
   }
 
   async test(uid: string): Promise<{ success: boolean }> {
-    return this.http.request("POST", `/agents/${uid}/test/`);
+    return this.http.request("POST", `/agents/${encodePathSegment(uid, "uid")}/test/`);
   }
 }

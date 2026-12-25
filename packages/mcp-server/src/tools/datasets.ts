@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { GetClient } from "../client.js";
+import { uuidInputSchema } from "../uuidInput.js";
 import {
   assetIdentityForUrl,
   assetizeCredentialUrls,
@@ -1463,7 +1464,7 @@ export function registerDatasetTools(
           .string()
           .describe("Dataset owner username, handle, or organization slug"),
         slug: z.string().describe("Dataset slug"),
-        sequenceUid: z.string().describe("Sequence UUID"),
+        sequenceUid: uuidInputSchema.describe("Sequence UUID"),
         frameIdx: z
           .number()
           .int()
@@ -1549,7 +1550,7 @@ export function registerDatasetTools(
           .string()
           .describe("Dataset owner username, handle, or organization slug"),
         slug: z.string().describe("Dataset slug"),
-        sequenceUid: z.string().describe("Sequence UUID"),
+        sequenceUid: uuidInputSchema.describe("Sequence UUID"),
         detail: detailInputField,
       }),
       outputSchema: calibrationOutputSchema,

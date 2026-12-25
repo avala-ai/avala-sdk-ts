@@ -6,6 +6,7 @@ import type {
   Team,
   TeamMember,
 } from "../types.js";
+import { encodePathSegment } from "../path.js";
 import { BaseResource } from "./base.js";
 
 export interface CreateOrganizationOptions {
@@ -59,7 +60,7 @@ export class OrganizationsResource extends BaseResource {
   }
 
   async get(slug: string): Promise<Organization> {
-    return this.http.requestSingle<Organization>(`/organizations/${slug}/`);
+    return this.http.requestSingle<Organization>(`/organizations/${encodePathSegment(slug, "slug")}/`);
   }
 
   async create(options: CreateOrganizationOptions): Promise<Organization> {
@@ -98,11 +99,11 @@ export class OrganizationsResource extends BaseResource {
       const value = (options as unknown as Record<string, unknown>)[camel];
       if (value !== undefined) payload[snake] = value;
     }
-    return this.http.requestUpdate<Organization>(`/organizations/${slug}/`, payload);
+    return this.http.requestUpdate<Organization>(`/organizations/${encodePathSegment(slug, "slug")}/`, payload);
   }
 
   async delete(slug: string): Promise<void> {
-    await this.http.request("DELETE", `/organizations/${slug}/`);
+    await this.http.request("DELETE", `/organizations/${encodePathSegment(slug, "slug")}/`);
   }
 
   async industryChoices(): Promise<Record<string, unknown>> {
@@ -121,27 +122,27 @@ export class OrganizationsResource extends BaseResource {
     if (options?.limit !== undefined) params.limit = String(options.limit);
     if (options?.cursor) params.cursor = options.cursor;
     return this.http.requestPage<OrganizationMember>(
-      `/organizations/${slug}/members/`,
+      `/organizations/${encodePathSegment(slug, "slug")}/members/`,
       Object.keys(params).length > 0 ? params : undefined,
     );
   }
 
   async removeMember(slug: string, userUid: string): Promise<void> {
-    await this.http.request("DELETE", `/organizations/${slug}/members/${userUid}/`);
+    await this.http.request("DELETE", `/organizations/${encodePathSegment(slug, "slug")}/members/${encodePathSegment(userUid, "userUid")}/`);
   }
 
   async updateMemberRole(slug: string, userUid: string, options: { role: string }): Promise<void> {
-    await this.http.request("PATCH", `/organizations/${slug}/members/${userUid}/role/`, {
+    await this.http.request("PATCH", `/organizations/${encodePathSegment(slug, "slug")}/members/${encodePathSegment(userUid, "userUid")}/role/`, {
       json: { role: options.role },
     });
   }
 
   async leave(slug: string): Promise<void> {
-    await this.http.request("POST", `/organizations/${slug}/leave/`);
+    await this.http.request("POST", `/organizations/${encodePathSegment(slug, "slug")}/leave/`);
   }
 
   async transferOwnership(slug: string, options: { newOwnerUid: string }): Promise<void> {
-    await this.http.request("POST", `/organizations/${slug}/transfer-ownership/`, {
+    await this.http.request("POST", `/organizations/${encodePathSegment(slug, "slug")}/transfer-ownership/`, {
       json: { new_owner_uid: options.newOwnerUid },
     });
   }
@@ -156,7 +157,7 @@ export class OrganizationsResource extends BaseResource {
     if (options?.limit !== undefined) params.limit = String(options.limit);
     if (options?.cursor) params.cursor = options.cursor;
     return this.http.requestPage<Invitation>(
-      `/organizations/${slug}/invitations/`,
+      `/organizations/${encodePathSegment(slug, "slug")}/invitations/`,
       Object.keys(params).length > 0 ? params : undefined,
     );
   }
@@ -171,15 +172,15 @@ export class OrganizationsResource extends BaseResource {
       const value = (options as unknown as Record<string, unknown>)[camel];
       if (value !== undefined) payload[snake] = value;
     }
-    return this.http.requestCreate<Invitation>(`/organizations/${slug}/invitations/`, payload);
+    return this.http.requestCreate<Invitation>(`/organizations/${encodePathSegment(slug, "slug")}/invitations/`, payload);
   }
 
   async resendInvitation(slug: string, invitationUid: string): Promise<void> {
-    await this.http.request("POST", `/organizations/${slug}/invitations/${invitationUid}/resend/`);
+    await this.http.request("POST", `/organizations/${encodePathSegment(slug, "slug")}/invitations/${encodePathSegment(invitationUid, "invitationUid")}/resend/`);
   }
 
   async cancelInvitation(slug: string, invitationUid: string): Promise<void> {
-    await this.http.request("POST", `/organizations/${slug}/invitations/${invitationUid}/cancel/`);
+    await this.http.request("POST", `/organizations/${encodePathSegment(slug, "slug")}/invitations/${encodePathSegment(invitationUid, "invitationUid")}/cancel/`);
   }
 
   // Teams
@@ -192,7 +193,7 @@ export class OrganizationsResource extends BaseResource {
     if (options?.limit !== undefined) params.limit = String(options.limit);
     if (options?.cursor) params.cursor = options.cursor;
     return this.http.requestPage<Team>(
-      `/organizations/${slug}/teams/`,
+      `/organizations/${encodePathSegment(slug, "slug")}/teams/`,
       Object.keys(params).length > 0 ? params : undefined,
     );
   }
@@ -208,11 +209,11 @@ export class OrganizationsResource extends BaseResource {
       const value = (options as unknown as Record<string, unknown>)[camel];
       if (value !== undefined) payload[snake] = value;
     }
-    return this.http.requestCreate<Team>(`/organizations/${slug}/teams/`, payload);
+    return this.http.requestCreate<Team>(`/organizations/${encodePathSegment(slug, "slug")}/teams/`, payload);
   }
 
   async getTeam(slug: string, teamSlug: string): Promise<Team> {
-    return this.http.requestSingle<Team>(`/organizations/${slug}/teams/${teamSlug}/`);
+    return this.http.requestSingle<Team>(`/organizations/${encodePathSegment(slug, "slug")}/teams/${encodePathSegment(teamSlug, "teamSlug")}/`);
   }
 
   async updateTeam(slug: string, teamSlug: string, options: UpdateTeamOptions): Promise<Team> {
@@ -226,11 +227,11 @@ export class OrganizationsResource extends BaseResource {
       const value = (options as unknown as Record<string, unknown>)[camel];
       if (value !== undefined) payload[snake] = value;
     }
-    return this.http.requestUpdate<Team>(`/organizations/${slug}/teams/${teamSlug}/`, payload);
+    return this.http.requestUpdate<Team>(`/organizations/${encodePathSegment(slug, "slug")}/teams/${encodePathSegment(teamSlug, "teamSlug")}/`, payload);
   }
 
   async deleteTeam(slug: string, teamSlug: string): Promise<void> {
-    await this.http.request("DELETE", `/organizations/${slug}/teams/${teamSlug}/`);
+    await this.http.request("DELETE", `/organizations/${encodePathSegment(slug, "slug")}/teams/${encodePathSegment(teamSlug, "teamSlug")}/`);
   }
 
   // Team Members
@@ -244,7 +245,7 @@ export class OrganizationsResource extends BaseResource {
     if (options?.limit !== undefined) params.limit = String(options.limit);
     if (options?.cursor) params.cursor = options.cursor;
     return this.http.requestPage<TeamMember>(
-      `/organizations/${slug}/teams/${teamSlug}/members/`,
+      `/organizations/${encodePathSegment(slug, "slug")}/teams/${encodePathSegment(teamSlug, "teamSlug")}/members/`,
       Object.keys(params).length > 0 ? params : undefined,
     );
   }
@@ -256,11 +257,11 @@ export class OrganizationsResource extends BaseResource {
   ): Promise<TeamMember> {
     const payload: Record<string, unknown> = { user_uid: options.userUid };
     if (options.role !== undefined) payload.role = options.role;
-    return this.http.requestCreate<TeamMember>(`/organizations/${slug}/teams/${teamSlug}/members/`, payload);
+    return this.http.requestCreate<TeamMember>(`/organizations/${encodePathSegment(slug, "slug")}/teams/${encodePathSegment(teamSlug, "teamSlug")}/members/`, payload);
   }
 
   async removeTeamMember(slug: string, teamSlug: string, userUid: string): Promise<void> {
-    await this.http.request("DELETE", `/organizations/${slug}/teams/${teamSlug}/members/${userUid}/`);
+    await this.http.request("DELETE", `/organizations/${encodePathSegment(slug, "slug")}/teams/${encodePathSegment(teamSlug, "teamSlug")}/members/${encodePathSegment(userUid, "userUid")}/`);
   }
 
   async updateTeamMemberRole(
@@ -269,7 +270,7 @@ export class OrganizationsResource extends BaseResource {
     userUid: string,
     options: { role: string },
   ): Promise<void> {
-    await this.http.request("PATCH", `/organizations/${slug}/teams/${teamSlug}/members/${userUid}/role/`, {
+    await this.http.request("PATCH", `/organizations/${encodePathSegment(slug, "slug")}/teams/${encodePathSegment(teamSlug, "teamSlug")}/members/${encodePathSegment(userUid, "userUid")}/role/`, {
       json: { role: options.role },
     });
   }

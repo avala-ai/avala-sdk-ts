@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { GetClient } from "../client.js";
+import { uuidInputSchema } from "../uuidInput.js";
 import { z } from "zod";
 import { definePageOutputSchema } from "../catalog.js";
 import {
@@ -94,7 +95,7 @@ export function registerProjectTools(
       description:
         "Get one of the caller's own projects. Default detail is identity and status. Use detail=full for configuration and current progress. Staff listing of every project on the instance is a different surface.",
       inputSchema: z.object({
-        uid: z.string().describe("The unique identifier (UUID) of the project"),
+        uid: uuidInputSchema.describe("The unique identifier (UUID) of the project"),
         detail: detailInputField,
       }),
       outputSchema: projectOutputSchema,

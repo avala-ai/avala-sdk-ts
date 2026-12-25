@@ -1,5 +1,6 @@
 import { snakeToCamel } from "../http.js";
 import type { AnnotationIssue, AnnotationIssueMetrics, AnnotationIssueToolDetail } from "../types.js";
+import { encodePathSegment } from "../path.js";
 import { BaseResource } from "./base.js";
 
 export interface CreateAnnotationIssueOptions {
@@ -42,7 +43,7 @@ export class AnnotationIssuesResource extends BaseResource {
     if (options?.datasetItemUid) params.dataset_item_uid = options.datasetItemUid;
     if (options?.projectUid) params.project_uid = options.projectUid;
     return this.http.requestList<AnnotationIssue>(
-      `/sequences/${sequenceUid}/annotation-issues/`,
+      `/sequences/${encodePathSegment(sequenceUid, "sequenceUid")}/annotation-issues/`,
       Object.keys(params).length > 0 ? params : undefined,
     );
   }
@@ -74,7 +75,7 @@ export class AnnotationIssuesResource extends BaseResource {
       if (value !== undefined) payload[snake] = value;
     }
     return this.http.requestCreate<AnnotationIssue>(
-      `/sequences/${sequenceUid}/annotation-issues/`,
+      `/sequences/${encodePathSegment(sequenceUid, "sequenceUid")}/annotation-issues/`,
       payload,
     );
   }
@@ -100,13 +101,13 @@ export class AnnotationIssuesResource extends BaseResource {
       if (value !== undefined) payload[snake] = value;
     }
     return this.http.requestUpdate<AnnotationIssue>(
-      `/sequences/${sequenceUid}/annotation-issues/${issueUid}/`,
+      `/sequences/${encodePathSegment(sequenceUid, "sequenceUid")}/annotation-issues/${encodePathSegment(issueUid, "issueUid")}/`,
       payload,
     );
   }
 
   async delete(sequenceUid: string, issueUid: string): Promise<void> {
-    await this.http.request("DELETE", `/sequences/${sequenceUid}/annotation-issues/${issueUid}/`);
+    await this.http.request("DELETE", `/sequences/${encodePathSegment(sequenceUid, "sequenceUid")}/annotation-issues/${encodePathSegment(issueUid, "issueUid")}/`);
   }
 
   // Dataset-scoped
@@ -119,7 +120,7 @@ export class AnnotationIssuesResource extends BaseResource {
     const params: Record<string, string> = {};
     if (options?.sequenceUid) params.sequence_uid = options.sequenceUid;
     return this.http.requestList<AnnotationIssue>(
-      `/datasets/${owner}/${datasetSlug}/annotation-issues/`,
+      `/datasets/${encodePathSegment(owner, "owner")}/${encodePathSegment(datasetSlug, "datasetSlug")}/annotation-issues/`,
       Object.keys(params).length > 0 ? params : undefined,
     );
   }
@@ -133,7 +134,7 @@ export class AnnotationIssuesResource extends BaseResource {
     if (options?.sequenceUid) params.sequence_uid = options.sequenceUid;
     const raw = await this.http.request<Record<string, unknown>>(
       "GET",
-      `/datasets/${owner}/${datasetSlug}/annotation-issues/metrics/`,
+      `/datasets/${encodePathSegment(owner, "owner")}/${encodePathSegment(datasetSlug, "datasetSlug")}/annotation-issues/metrics/`,
       { params: Object.keys(params).length > 0 ? params : undefined },
     );
     return snakeToCamel(raw) as unknown as AnnotationIssueMetrics;

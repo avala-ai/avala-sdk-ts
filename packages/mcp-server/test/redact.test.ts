@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
 
+import keyNames from "../../sdk/test/fixtures/redaction-key-names.json" with { type: "json" };
 import { safeStringify, sanitizeForOutput } from "../src/redact.js";
 
-describe("sanitizeForOutput (AVL-MCP-02)", () => {
+describe("sanitizeForOutput (shared key-name list)", () => {
+  it.each(keyNames.redacted)("redacts the value of '%s'", (key) => {
+    expect(sanitizeForOutput({ [key]: "opaque-value" })).toEqual({ [key]: "[redacted]" });
+  });
+
+  it.each(keyNames.kept)("keeps the value of '%s'", (key) => {
+    expect(sanitizeForOutput({ [key]: "opaque-value" })).toEqual({ [key]: "opaque-value" });
+  });
+});
+
+describe("sanitizeForOutput", () => {
   it("redacts deviceToken (camelCase) on a single device", () => {
     const device = {
       uid: "dev_1",

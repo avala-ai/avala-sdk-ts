@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { GetClient } from "../client.js";
+import { uuidInputSchema } from "../uuidInput.js";
 import {
   definePageOutputSchema,
   defineReadCatalogTool,
@@ -153,8 +154,7 @@ export function registerStorageTools(
       {
         description: "Test connectivity for a storage configuration.",
         inputSchema: z.object({
-          uid: z
-            .string()
+          uid: uuidInputSchema
             .describe(
               "The unique identifier (UUID) of the storage config to test",
             ),
@@ -186,8 +186,7 @@ export function registerStorageTools(
       {
         description: "Delete a storage configuration by its UID.",
         inputSchema: z.object({
-          uid: z
-            .string()
+          uid: uuidInputSchema
             .describe(
               "The unique identifier (UUID) of the storage config to delete",
             ),

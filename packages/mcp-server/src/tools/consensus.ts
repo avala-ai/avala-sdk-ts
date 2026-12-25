@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { GetClient } from "../client.js";
+import { uuidInputSchema } from "../uuidInput.js";
 import { defineReadCatalogTool, registerReadCatalogTool } from "../catalog.js";
 import { z } from "zod";
 import { MUTATION_ANNOTATIONS } from "../annotations.js";
@@ -61,8 +62,7 @@ export function registerConsensusTools(
       {
         description: "Trigger consensus computation for a project.",
         inputSchema: z.object({
-          projectUid: z
-            .string()
+          projectUid: uuidInputSchema
             .describe("The unique identifier (UUID) of the project"),
         }),
         annotations: MUTATION_ANNOTATIONS,

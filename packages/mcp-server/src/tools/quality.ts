@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { GetClient } from "../client.js";
+import { uuidInputSchema } from "../uuidInput.js";
 import {
   definePageOutputSchema,
   defineReadCatalogTool,
@@ -305,8 +306,7 @@ export function registerQualityTools(
         description:
           "Evaluate all quality targets for a project and return their current status.",
         inputSchema: z.object({
-          projectUid: z
-            .string()
+          projectUid: uuidInputSchema
             .describe(
               "The unique identifier (UUID) of the project to evaluate",
             ),

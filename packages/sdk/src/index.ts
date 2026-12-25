@@ -3,6 +3,7 @@ export { Avala as Client } from "./client.js";
 export { Avala as default } from "./client.js";
 export { signup } from "./signup.js";
 export type { SignupOptions } from "./signup.js";
+export { isSensitiveKey } from "./redaction.js";
 export {
   HttpTransport,
   validateAccessToken,
@@ -12,6 +13,7 @@ export {
   validateInternalClientSecret,
 } from "./http.js";
 export type { HttpConfig, HttpRequestOptions } from "./http.js";
+export { encodePathSegment } from "./path.js";
 export type {
   Agent,
   AgentExecution,

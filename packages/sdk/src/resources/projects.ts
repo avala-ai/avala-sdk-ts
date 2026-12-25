@@ -1,18 +1,14 @@
 import type { CursorPage, Project } from "../types.js";
+import { encodePathSegment } from "../path.js";
 import { BaseResource } from "./base.js";
 
 /**
  * Projects come from two different Django views with different permissions,
  * and picking the wrong one is a silent 403 rather than an obvious error.
  *
- * - `/projects/` is `ProjectViewSet`, permission
- *   `[IsStaffAndNotApiKeyOrStaffApiKey]`. Staff only — and it additionally
- *   refuses a staff member's ORDINARY data-plane key (pentest `apikey/s3-2`),
- *   so a customer credential can never pass it and neither can most staff
- *   automation.
- * - `/users/me/projects/` is `UserProjectViewSet`, permission
- *   `(IsOwner & IsCustomer) | IsStaffAndNotApiKeyOrStaffApiKey`. This is the
- *   customer-visible surface.
+ * - `/projects/` accepts only a staff session or a staff API key. A customer
+ *   credential, or a staff member's ordinary API key, receives a 403.
+ * - `/users/me/projects/` is the customer-visible surface.
  *
  * Both use the same serializers (`ProjectSerializer` for list,
  * `ProjectRetrieveSerializer` for retrieve), so the response shapes match and
@@ -32,7 +28,7 @@ export class ProjectsResource extends BaseResource {
 
   /** Get any project by uid. **Staff-only**, same caveat as {@link list}. */
   async get(uid: string): Promise<Project> {
-    return this.http.requestSingle<Project>(`/projects/${uid}/`);
+    return this.http.requestSingle<Project>(`/projects/${encodePathSegment(uid, "uid")}/`);
   }
 
   /** List the projects the calling credential can actually see. */
@@ -42,7 +38,7 @@ export class ProjectsResource extends BaseResource {
 
   /** Get one of the calling credential's own projects by uid. */
   async getMine(uid: string): Promise<Project> {
-    return this.http.requestSingle<Project>(`/users/me/projects/${uid}/`);
+    return this.http.requestSingle<Project>(`/users/me/projects/${encodePathSegment(uid, "uid")}/`);
   }
 }
 

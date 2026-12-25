@@ -10,8 +10,8 @@ import type { McpServerOptions } from "../server.js";
  * These are the only tools that are not 1:1 REST calls (security.md, "MCP
  * Endpoint Security"): each forwards a JSON-RPC `tools/call` envelope to the
  * Django endpoint with the caller's own credential, and that endpoint's
- * permission list — `IsStaffAndNotApiKeyOrStaffApiKey` +
- * `HasScope(mcp.query)` — remains the authorization boundary. The sandbox is
+ * permission list (staff privilege plus the `mcp.query` scope) remains the
+ * authorization boundary. The sandbox is
  * SELECT-only inside a read-only transaction with an AST validator
  * (`server/apps/mcp/sql_validator.py`), so every tool here is read-only.
  *
@@ -28,7 +28,7 @@ const STAFF_TOOL_META = {
   "avala.ai/toolset": "staff",
 } as const;
 
-// The sandbox is cross-tenant but strictly read-only; `openWorldHint: false`
+// The sandbox spans organizations but is strictly read-only; `openWorldHint: false`
 // because it talks to exactly one closed system (the Avala database).
 const STAFF_TOOL_ANNOTATIONS = {
   readOnlyHint: true,

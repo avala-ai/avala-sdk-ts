@@ -655,7 +655,7 @@ describe.skipIf(Number(process.versions.node.split(".")[0]) < 22)(
       ).toBe(true);
     });
 
-    // #26437: the reviewed signing policy must apply at the workerd HTTP entry.
+    // The reviewed signing policy must apply at the workerd HTTP entry.
     // Each explicit profile binds to the deployment's four independent OAuth values.
     const ecProfile = {
       issuer: ISSUER,

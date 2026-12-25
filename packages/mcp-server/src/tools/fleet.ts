@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { GetClient } from "../client.js";
+import { uuidInputSchema } from "../uuidInput.js";
 import {
   definePageOutputSchema,
   defineReadCatalogTool,
@@ -373,14 +374,12 @@ export function registerFleetTools(
           tags,
         });
         // The create response is the ONLY place the API returns the new
-        // device's deviceToken (get/list omit it). This handler used to argue
-        // that redacting it would leave a device the user cannot configure,
-        // and returned it raw. That reasoning lost to AVALA-SEC-2026-0094:
+        // device's deviceToken (get/list omit it). It is withheld even so:
         // a tool result is copied into model context, client transcripts and
         // provider logs, none of which the user can purge, so "the user
         // invoked it" does not make those sinks safe. safeStringify redacts
         // the token here and the egress boundary redacts it again; the note
-        // below says where to get one (AVALA-SEC-2026-0119).
+        // below says where to get one.
         return {
           content: [
             { type: "text" as const, text: safeStringify(device) },
@@ -395,8 +394,7 @@ export function registerFleetTools(
       {
         description: "Acknowledge a fleet alert.",
         inputSchema: z.object({
-          uid: z
-            .string()
+          uid: uuidInputSchema
             .describe("The unique identifier of the alert to acknowledge"),
         }),
         annotations: MUTATION_ANNOTATIONS,

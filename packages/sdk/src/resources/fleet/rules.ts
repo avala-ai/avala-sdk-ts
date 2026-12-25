@@ -1,4 +1,5 @@
 import type { CursorPage, FleetRule } from "../../types.js";
+import { encodePathSegment } from "../../path.js";
 import { BaseResource } from "../base.js";
 
 export interface ListRulesOptions {
@@ -52,7 +53,7 @@ export class FleetRulesResource extends BaseResource {
   }
 
   async get(uid: string): Promise<FleetRule> {
-    return this.http.requestSingle<FleetRule>(`/fleet/rules/${uid}/`);
+    return this.http.requestSingle<FleetRule>(`/fleet/rules/${encodePathSegment(uid, "uid")}/`);
   }
 
   async update(uid: string, options: UpdateRuleOptions): Promise<FleetRule> {
@@ -69,10 +70,10 @@ export class FleetRulesResource extends BaseResource {
       const value = (options as unknown as Record<string, unknown>)[camel];
       if (value !== undefined) payload[snake] = value;
     }
-    return this.http.requestUpdate<FleetRule>(`/fleet/rules/${uid}/`, payload);
+    return this.http.requestUpdate<FleetRule>(`/fleet/rules/${encodePathSegment(uid, "uid")}/`, payload);
   }
 
   async delete(uid: string): Promise<void> {
-    await this.http.request("DELETE", `/fleet/rules/${uid}/`);
+    await this.http.request("DELETE", `/fleet/rules/${encodePathSegment(uid, "uid")}/`);
   }
 }

@@ -1,5 +1,6 @@
 import { AvalaError } from "../errors.js";
 import type { CustomerQcContext, CustomerQcContextTarget, CustomerQcDecision } from "../types.js";
+import { encodePathSegment } from "../path.js";
 import { BaseResource } from "./base.js";
 
 // Unlike $, the final negative lookahead rejects even a trailing line break.
@@ -81,8 +82,8 @@ export class CustomerQcResource extends BaseResource {
     const identity = { organizationUid, datasetUid, sequenceUid, deliverableId };
     const raw = await this.http.request<unknown>(
       "GET",
-      `/customer-qc/organizations/${organizationUid}/datasets/${datasetUid}/sequences/${sequenceUid}` +
-      `/deliverables/${deliverableId}/context/`,
+      `/customer-qc/organizations/${encodePathSegment(organizationUid, "organizationUid")}/datasets/${encodePathSegment(datasetUid, "datasetUid")}/sequences/${encodePathSegment(sequenceUid, "sequenceUid")}` +
+      `/deliverables/${encodePathSegment(deliverableId, "deliverableId")}/context/`,
     );
     return parseContext(raw, identity);
   }

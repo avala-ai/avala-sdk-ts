@@ -1,4 +1,5 @@
 import type { CursorPage, FleetAlert, FleetAlertChannel } from "../../types.js";
+import { encodePathSegment } from "../../path.js";
 import { BaseResource } from "../base.js";
 
 export interface ListAlertsOptions {
@@ -27,17 +28,17 @@ export class FleetAlertsResource extends BaseResource {
   }
 
   async get(uid: string): Promise<FleetAlert> {
-    return this.http.requestSingle<FleetAlert>(`/fleet/alerts/${uid}/`);
+    return this.http.requestSingle<FleetAlert>(`/fleet/alerts/${encodePathSegment(uid, "uid")}/`);
   }
 
   async acknowledge(uid: string): Promise<FleetAlert> {
-    return this.http.requestCreate<FleetAlert>(`/fleet/alerts/${uid}/acknowledge/`, {});
+    return this.http.requestCreate<FleetAlert>(`/fleet/alerts/${encodePathSegment(uid, "uid")}/acknowledge/`, {});
   }
 
   async resolve(uid: string, options?: ResolveAlertOptions): Promise<FleetAlert> {
     const payload: Record<string, unknown> = {};
     if (options?.resolutionNote !== undefined) payload.resolution_note = options.resolutionNote;
-    return this.http.requestCreate<FleetAlert>(`/fleet/alerts/${uid}/resolve/`, payload);
+    return this.http.requestCreate<FleetAlert>(`/fleet/alerts/${encodePathSegment(uid, "uid")}/resolve/`, payload);
   }
 }
 
@@ -70,10 +71,10 @@ export class FleetAlertChannelsResource extends BaseResource {
   }
 
   async delete(uid: string): Promise<void> {
-    await this.http.request("DELETE", `/fleet/alert-channels/${uid}/`);
+    await this.http.request("DELETE", `/fleet/alert-channels/${encodePathSegment(uid, "uid")}/`);
   }
 
   async test(uid: string): Promise<{ detail: string; channel_uid: string; channel_type: string }> {
-    return this.http.request("POST", `/fleet/alert-channels/${uid}/test/`);
+    return this.http.request("POST", `/fleet/alert-channels/${encodePathSegment(uid, "uid")}/test/`);
   }
 }

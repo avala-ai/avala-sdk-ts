@@ -1,5 +1,5 @@
 /**
- * Error-detail redaction for HTTP transports (pentest finding `s3-4`).
+ * Error-detail redaction for HTTP transports.
  *
  * The server commonly echoes parts of the request payload in 4xx/5xx
  * `detail` strings (validation errors are the canonical case:
@@ -29,7 +29,7 @@ const REDACTION_PATTERNS: RegExp[] = [
   // AWS access key IDs.
   /AKIA[0-9A-Z]{16}/g,
   /ASIA[0-9A-Z]{16}/g,
-  // Codex devil's-advocate finding (PR #11449): AWS STS session tokens
+  // AWS STS session tokens
   // have a fixed magic prefix (``FwoG`` for AWS, ``IQoJ`` for some
   // GovCloud regions) followed by a long base64 blob.
   /\b(?:FwoG|IQoJ)[A-Za-z0-9+/=]{16,}/g,
@@ -39,7 +39,7 @@ const REDACTION_PATTERNS: RegExp[] = [
   /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |)PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |)PRIVATE KEY-----/g,
   // GCP service-account JSON: redact the private_key_id field's value.
   /"private_key_id"\s*:\s*"[^"]+"/gi,
-  // Reviewer P1 follow-up on PR #11315: AWS *secret* access keys are
+  // AWS *secret* access keys are
   // 40 chars of base64-ish [A-Za-z0-9/+=] — too generic to match
   // standalone. Redact context-aware: when the secret-key value is
   // echoed next to a known field name (aws_secret_access_key,
@@ -49,9 +49,7 @@ const REDACTION_PATTERNS: RegExp[] = [
   /\b(?:sk|pk|secret|key|token)_(?:live|test|prod)?_?[A-Za-z0-9]{16,}/g,
   // Modern hyphenated provider keys: OpenAI `sk-proj-...` / legacy `sk-...`
   // and Anthropic `sk-ant-api03-...`. The underscore-keyed pattern above
-  // misses these because the segments are `-`-separated. Reported via the
-  // bug-bounty program: inference-provider `config.api_key` secrets echoed in
-  // a `detail` string leaked through unredacted.
+  // misses these because the segments are `-`-separated.
   /\bsk-[A-Za-z0-9][A-Za-z0-9_-]{20,}/g,
   // Avala API key shape: 40 hex chars.
   /\b[a-f0-9]{40}\b/g,
@@ -61,58 +59,98 @@ const REDACTION_PATTERNS: RegExp[] = [
   /arn:aws[a-z0-9\-]*:[a-z0-9\-]*:[a-z0-9\-]*:[0-9]*:[A-Za-z0-9_\-./:*]+/g,
 ];
 
-/** Redact secret-shaped fragments from a string. */
+/**
+ * A JSON field with a scalar value inside free text: `"name": "value"` or
+ * `"name": 123`. `null` is left out, so "not set" stays readable.
+ */
+const EMBEDDED_JSON_FIELD = /"([^"\\]{1,128})"(\s*:\s*)(?:"(?:[^"\\]|\\.)*"|-?\d[\w.+-]*|(?:true|false)\b)/g;
+
+/** Redact secret-shaped fragments, and JSON fields with a sensitive name, from a string. */
 export function redactString(value: string): string {
-  let out = value;
+  let out = value.replace(EMBEDDED_JSON_FIELD, (field, key: string, separator: string) =>
+    isSensitiveKey(key) ? `"${key}"${separator}"${REDACTED_TOKEN}"` : field,
+  );
   for (const pattern of REDACTION_PATTERNS) {
     out = out.replace(pattern, REDACTED_TOKEN);
   }
   return out;
 }
 
-// Reviewer P1 (round 2) follow-up on PR #11315: structured bodies like
-// {"aws_secret_access_key": "<40-char value>"} lose key context during
-// recursive redaction — the standalone 40-char base64-ish value is
-// intentionally too generic for the regex set, so the raw secret stays
-// in the error body. Force-redact any scalar whose object key matches a
-// known sensitive name. Keys are normalised to lowercase + non-
-// alphanumerics stripped so aws_secret_access_key, AWS-Secret-Access-Key,
-// awsSecretAccessKey, and aws.secret.access.key all match the same
-// canonical name.
+// Structured bodies such as {"aws_secret_access_key": "<value>"} are redacted by
+// key name, because many credential values have no recognizable shape. Names are
+// compared two ways: the whole name with punctuation and case removed, and the
+// trailing words, so provider-prefixed names such as `s3_secret_access_key`,
+// `webhookSecret` and `deviceToken` match without being listed.
 const SENSITIVE_KEY_NAMES: ReadonlySet<string> = new Set([
-  "awssecretaccesskey",
-  "secretaccesskey",
-  "awsaccesskeyid",
-  "accesskeyid",
-  // Codex finding (PR #11449): aws_session_token normalises to
-  // awssessiontoken, NOT sessiontoken. Add explicitly.
-  "awssessiontoken",
-  "apikey",
-  "xavalaapikey",
-  "authorization",
-  "auth",
+  "devicetoken",
   "token",
   "accesstoken",
   "refreshtoken",
-  "sessiontoken",
   "idtoken",
+  "sessiontoken",
+  "awssessiontoken",
+  "apikey",
+  "xavalaapikey",
   "secret",
+  "clientsecret",
   "password",
   "passwd",
   "pwd",
   "credentials",
+  "credential",
+  "auth",
+  "authorization",
   "privatekey",
-  // GCP service-account JSON sibling field.
   "privatekeyid",
-  "clientsecret",
+  "awssecretaccesskey",
+  "secretaccesskey",
+  "awsaccesskeyid",
+  "accesskeyid",
 ]);
+
+const SENSITIVE_KEY_SUFFIXES: readonly (readonly string[])[] = [
+  ["token"],
+  ["jwt"],
+  ["api", "key"],
+  ["auth", "json", "content"],
+  ["auth", "header"],
+  ["authorization", "header"],
+  ["secret"],
+  ["password"],
+  ["passwd"],
+  ["pwd"],
+  ["credentials"],
+  ["credential"],
+  ["authorization"],
+  ["secret", "key"],
+  ["private", "key"],
+  ["private", "key", "id"],
+  ["access", "key"],
+  ["access", "key", "id"],
+];
 
 function normaliseKey(key: string): string {
   return key.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-function isSensitiveKey(key: string): boolean {
-  return SENSITIVE_KEY_NAMES.has(normaliseKey(key));
+function keyWords(key: string): string[] {
+  return key
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+/** Whether a field name identifies a credential, in any casing convention. */
+export function isSensitiveKey(key: string): boolean {
+  if (SENSITIVE_KEY_NAMES.has(normaliseKey(key))) return true;
+  const words = keyWords(key);
+  return SENSITIVE_KEY_SUFFIXES.some(
+    (suffix) =>
+      suffix.length <= words.length &&
+      suffix.every((word, index) => words[words.length - suffix.length + index] === word),
+  );
 }
 
 /**
@@ -121,10 +159,8 @@ function isSensitiveKey(key: string): boolean {
  * Recurses into containers so nested structure doesn't slip a secret
  * string through.
  *
- * Codex P2 follow-up on PR #11315: previously this passed numeric and
- * boolean scalars through. That misses numeric OTPs
- * (``{"token": 123456}``), short-numeric passwords, and any
- * string-typed secret that the JSON parser collapsed to ``number``.
+ * Numbers and booleans are covered too: numeric OTPs
+ * (``{"token": 123456}``) and short-numeric passwords are secrets.
  * Treat any non-``null``/``undefined`` scalar reached via a sensitive
  * key as the secret. ``null`` / ``undefined`` survive so callers can
  * distinguish "not set" from "[redacted]" in their own logs.

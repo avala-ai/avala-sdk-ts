@@ -1,4 +1,5 @@
 import type { CursorPage, FleetRecording } from "../../types.js";
+import { encodePathSegment } from "../../path.js";
 import { BaseResource } from "../base.js";
 
 export interface ListRecordingsOptions {
@@ -24,7 +25,7 @@ export class FleetRecordingsResource extends BaseResource {
   }
 
   async get(uid: string): Promise<FleetRecording> {
-    return this.http.requestSingle<FleetRecording>(`/fleet/recordings/${uid}/`);
+    return this.http.requestSingle<FleetRecording>(`/fleet/recordings/${encodePathSegment(uid, "uid")}/`);
   }
 
   async update(uid: string, options: UpdateRecordingOptions): Promise<FleetRecording> {
@@ -37,10 +38,10 @@ export class FleetRecordingsResource extends BaseResource {
       const value = (options as unknown as Record<string, unknown>)[camel];
       if (value !== undefined) payload[snake] = value;
     }
-    return this.http.requestUpdate<FleetRecording>(`/fleet/recordings/${uid}/`, payload);
+    return this.http.requestUpdate<FleetRecording>(`/fleet/recordings/${encodePathSegment(uid, "uid")}/`, payload);
   }
 
   async delete(uid: string): Promise<void> {
-    await this.http.request("DELETE", `/fleet/recordings/${uid}/`);
+    await this.http.request("DELETE", `/fleet/recordings/${encodePathSegment(uid, "uid")}/`);
   }
 }

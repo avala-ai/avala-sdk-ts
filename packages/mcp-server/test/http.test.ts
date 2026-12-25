@@ -212,7 +212,7 @@ function closeServer(server: Server): Promise<void> {
   });
 }
 
-// #26437: refuse a mismatched opt-in profile before the shipping Node listener starts.
+// Refuse a mismatched opt-in profile before the shipping Node listener starts.
 it("applies the process signing profile before reporting healthy", async () => {
   const listen = vi.spyOn(Server.prototype, "listen").mockImplementation(() => {
     throw new Error("unexpected listener startup");

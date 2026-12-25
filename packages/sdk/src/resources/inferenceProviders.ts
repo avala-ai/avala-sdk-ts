@@ -1,4 +1,5 @@
 import type { CursorPage, InferenceProvider } from "../types.js";
+import { encodePathSegment } from "../path.js";
 import { BaseResource } from "./base.js";
 
 export interface CreateInferenceProviderOptions {
@@ -43,7 +44,7 @@ export class InferenceProvidersResource extends BaseResource {
   }
 
   async get(uid: string): Promise<InferenceProvider> {
-    return this.http.requestSingle<InferenceProvider>(`/inference-providers/${uid}/`);
+    return this.http.requestSingle<InferenceProvider>(`/inference-providers/${encodePathSegment(uid, "uid")}/`);
   }
 
   async update(uid: string, options: UpdateInferenceProviderOptions): Promise<InferenceProvider> {
@@ -60,14 +61,14 @@ export class InferenceProvidersResource extends BaseResource {
       const value = (options as unknown as Record<string, unknown>)[camel];
       if (value !== undefined) payload[snake] = value;
     }
-    return this.http.requestUpdate<InferenceProvider>(`/inference-providers/${uid}/`, payload);
+    return this.http.requestUpdate<InferenceProvider>(`/inference-providers/${encodePathSegment(uid, "uid")}/`, payload);
   }
 
   async delete(uid: string): Promise<void> {
-    await this.http.request("DELETE", `/inference-providers/${uid}/`);
+    await this.http.request("DELETE", `/inference-providers/${encodePathSegment(uid, "uid")}/`);
   }
 
   async test(uid: string): Promise<{ success: boolean; message: string; testedAt: string }> {
-    return this.http.requestCreate<{ success: boolean; message: string; testedAt: string }>(`/inference-providers/${uid}/test/`, {});
+    return this.http.requestCreate<{ success: boolean; message: string; testedAt: string }>(`/inference-providers/${encodePathSegment(uid, "uid")}/test/`, {});
   }
 }

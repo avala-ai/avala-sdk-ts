@@ -1,4 +1,5 @@
 import type { CursorPage, StorageConfig, StorageConfigSetupInfo } from "../types.js";
+import { encodePathSegment } from "../path.js";
 import { BaseResource } from "./base.js";
 
 export interface CreateStorageConfigOptions {
@@ -57,10 +58,10 @@ export class StorageConfigsResource extends BaseResource {
   }
 
   async test(uid: string): Promise<{ verified: boolean; errors?: Record<string, string[]> }> {
-    return this.http.request("POST", `/storage-configs/${uid}/test/`);
+    return this.http.request("POST", `/storage-configs/${encodePathSegment(uid, "uid")}/test/`);
   }
 
   async delete(uid: string): Promise<void> {
-    await this.http.request("DELETE", `/storage-configs/${uid}/`);
+    await this.http.request("DELETE", `/storage-configs/${encodePathSegment(uid, "uid")}/`);
   }
 }

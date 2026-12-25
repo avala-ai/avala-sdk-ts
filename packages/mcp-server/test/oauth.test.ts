@@ -541,7 +541,7 @@ describe("Auth0 on-behalf-of token exchange", () => {
   });
 });
 
-// Issue #26437 P4: release verifiers first, then remove RSA trust after the issuer drain.
+// Release verifiers first, then remove RSA trust after the issuer drain.
 describe("issuer signing-key transition", () => {
   it("refuses stale or malformed profile pins before selecting a new signer", () => {
     const profile = {
@@ -673,7 +673,7 @@ describe("issuer signing-key transition", () => {
   );
 });
 
-// #26437 P4: discover the published replacement kid after the broker's refresh cooldown.
+// Discover the published replacement kid after the broker's refresh cooldown.
 it("refreshes issuer JWKS for a newly published EC signing key", async () => {
   let clock = NOW_MILLISECONDS;
   vi.spyOn(Date, "now").mockImplementation(() => clock);

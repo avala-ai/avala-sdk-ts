@@ -1,4 +1,5 @@
 import type { CursorPage, FleetDevice } from "../../types.js";
+import { encodePathSegment } from "../../path.js";
 import { BaseResource } from "../base.js";
 
 export interface RegisterDeviceOptions {
@@ -51,7 +52,7 @@ export class FleetDevicesResource extends BaseResource {
   }
 
   async get(uid: string): Promise<FleetDevice> {
-    return this.http.requestSingle<FleetDevice>(`/fleet/devices/${uid}/`);
+    return this.http.requestSingle<FleetDevice>(`/fleet/devices/${encodePathSegment(uid, "uid")}/`);
   }
 
   async update(uid: string, options: UpdateDeviceOptions): Promise<FleetDevice> {
@@ -67,10 +68,10 @@ export class FleetDevicesResource extends BaseResource {
       const value = (options as unknown as Record<string, unknown>)[camel];
       if (value !== undefined) payload[snake] = value;
     }
-    return this.http.requestUpdate<FleetDevice>(`/fleet/devices/${uid}/`, payload);
+    return this.http.requestUpdate<FleetDevice>(`/fleet/devices/${encodePathSegment(uid, "uid")}/`, payload);
   }
 
   async delete(uid: string): Promise<void> {
-    await this.http.request("DELETE", `/fleet/devices/${uid}/`);
+    await this.http.request("DELETE", `/fleet/devices/${encodePathSegment(uid, "uid")}/`);
   }
 }

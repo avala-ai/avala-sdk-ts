@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { GetClient } from "../client.js";
+import { uuidInputSchema } from "../uuidInput.js";
 import {
   definePageOutputSchema,
   defineReadCatalogTool,
@@ -157,7 +158,7 @@ export function registerAgentTools(
         });
         // The agent `secret` is returned once, by the REST create response.
         // The egress boundary redacts it before this result reaches the model
-        // (AVALA-SEC-2026-0119/0123/0125). See create_webhook for the reasoning.
+        // (see create_webhook for the reasoning).
         return {
           content: [
             {
@@ -178,8 +179,7 @@ export function registerAgentTools(
       {
         description: "Delete an automation agent by its UID.",
         inputSchema: z.object({
-          uid: z
-            .string()
+          uid: uuidInputSchema
             .describe("The unique identifier (UUID) of the agent to delete"),
         }),
         annotations: MUTATION_ANNOTATIONS,

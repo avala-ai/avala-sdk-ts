@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Avala } from "../src/client.js";
 import type { DatasetItem, SliceItem } from "../src/types.js";
 
-// PR #20318's read-only detail field is nullable; list and older responses omit it.
+// The read-only detail field is nullable; list and older responses omit it.
 type ItemFingerprint = Pick<DatasetItem, "masksFingerprint"> & Pick<SliceItem, "masksFingerprint">;
 
 afterEach(() => {

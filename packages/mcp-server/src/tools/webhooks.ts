@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { GetClient } from "../client.js";
+import { uuidInputSchema } from "../uuidInput.js";
 import {
   definePageOutputSchema,
   defineReadCatalogTool,
@@ -92,7 +93,7 @@ export function registerWebhookTools(
         const webhook = await avala.webhooks.create({ targetUrl, events });
         // The REST create response is the only time the API returns the HMAC
         // signing `secret`. The egress boundary redacts it before this result
-        // reaches the model (AVALA-SEC-2026-0119/0123/0125): a tool result
+        // reaches the model: a tool result
         // fans out into transcripts and provider logs that are not ours to
         // purge. Say so, and say how to get a secret that never touched the
         // model — the API accepts a caller-supplied one.
@@ -116,8 +117,7 @@ export function registerWebhookTools(
       {
         description: "Delete a webhook subscription by its UID.",
         inputSchema: z.object({
-          uid: z
-            .string()
+          uid: uuidInputSchema
             .describe("The unique identifier (UUID) of the webhook to delete"),
         }),
         annotations: MUTATION_ANNOTATIONS,

@@ -491,7 +491,7 @@ export class Auth0OnBehalfOfBroker implements OAuthTokenBroker {
       });
     this.getKey = (header, token) => {
       // The candidate EC issuer must distinguish MCP access tokens from ID tokens
-      // and identify its rotating key (#26437 P4, RFC 9068 sections 2.1 and 4).
+      // and identify its rotating key (RFC 9068 sections 2.1 and 4).
       const { alg, kid, typ } = header;
       const retiringKid = this.signing.retiringKid;
       // Reserve the retiring key ID for RSA and require it on every RSA token during overlap.

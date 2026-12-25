@@ -1,4 +1,5 @@
 import type { CursorPage, Slice, SliceItem } from "../types.js";
+import { encodePathSegment } from "../path.js";
 import { BaseResource } from "./base.js";
 
 export interface CreateSliceOptions {
@@ -15,13 +16,13 @@ export class SlicesResource extends BaseResource {
     if (options?.limit !== undefined) params.limit = String(options.limit);
     if (options?.cursor) params.cursor = options.cursor;
     return this.http.requestPage<Slice>(
-      `/slices/${owner}/list/`,
+      `/slices/${encodePathSegment(owner, "owner")}/list/`,
       Object.keys(params).length > 0 ? params : undefined,
     );
   }
 
   async get(owner: string, slug: string): Promise<Slice> {
-    return this.http.requestSingle<Slice>(`/slices/${owner}/${slug}/`);
+    return this.http.requestSingle<Slice>(`/slices/${encodePathSegment(owner, "owner")}/${encodePathSegment(slug, "slug")}/`);
   }
 
   async create(options: CreateSliceOptions): Promise<Slice> {
@@ -49,12 +50,12 @@ export class SlicesResource extends BaseResource {
     if (options?.limit !== undefined) params.limit = String(options.limit);
     if (options?.cursor) params.cursor = options.cursor;
     return this.http.requestPage<SliceItem>(
-      `/slices/${owner}/${slug}/items/list/`,
+      `/slices/${encodePathSegment(owner, "owner")}/${encodePathSegment(slug, "slug")}/items/list/`,
       Object.keys(params).length > 0 ? params : undefined,
     );
   }
 
   async getItem(owner: string, slug: string, itemUid: string): Promise<SliceItem> {
-    return this.http.requestSingle<SliceItem>(`/slices/${owner}/${slug}/items/${itemUid}/`);
+    return this.http.requestSingle<SliceItem>(`/slices/${encodePathSegment(owner, "owner")}/${encodePathSegment(slug, "slug")}/items/${encodePathSegment(itemUid, "itemUid")}/`);
   }
 }

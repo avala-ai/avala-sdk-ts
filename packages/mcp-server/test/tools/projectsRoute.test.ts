@@ -2,8 +2,7 @@
  * §6.1 — the customer project tools must call the customer-visible route.
  *
  * The 403s reported against `list_projects` were never a token-scope problem.
- * `/projects/` is Django's `ProjectViewSet`, permission
- * `[IsStaffAndNotApiKeyOrStaffApiKey]` — staff only, and it additionally
+ * `/projects/` is Django's `ProjectViewSet`: staff only, and it additionally
  * refuses a staff member's ordinary data-plane key. A customer credential can
  * never pass it. The customer surface is `/users/me/projects/`
  * (`UserProjectViewSet`), which the MCP never called.

@@ -47,7 +47,7 @@ describe("signup", () => {
   });
 
   it("uses the public HTTPS signup endpoint in a Worker without process", async () => {
-    // Issue #26437 P6 includes Worker and SDK signup compatibility at the API cutover.
+    // Signup must work in runtimes that have no Node `process` global.
     mockFetch({ ok: true, status: 201, json: () => Promise.resolve(SIGNUP_RESPONSE) });
     vi.stubGlobal("process", undefined);
     try {
@@ -140,7 +140,7 @@ describe("signup", () => {
     }
   });
 
-  // AVALA-SEC-2026-0012 (CWE-200): a secret echoed in the server error detail
+  // A secret echoed in the server error detail
   // must not survive into the thrown error's message or body.
   it("redacts secret-shaped fragments echoed in the error detail", async () => {
     const fakeAws = "AKIAIOSFODNN7EXAMPLE";
@@ -168,7 +168,7 @@ describe("signup", () => {
     }
   });
 
-  // Codex P2 on #12894: a structured (non-string) `detail` must not make
+  // A structured (non-string) `detail` must not make
   // redactString throw a TypeError — it should still raise the expected
   // AvalaError subclass with a redacted body.
   it("does not throw TypeError when detail is a structured object", async () => {

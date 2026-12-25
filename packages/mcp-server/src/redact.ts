@@ -1,5 +1,7 @@
+import { isSensitiveKey } from "@avala-ai/sdk";
+
 /**
- * Output sanitization for MCP tool results (bug-bounty finding "AVL-MCP-02").
+ * Output sanitization for MCP tool results.
  *
  * MCP tool outputs are not normal API responses: they are commonly shown in
  * chat transcripts, logged by the client, retained in traces, and forwarded to
@@ -18,81 +20,8 @@
 
 export const REDACTED_OUTPUT_VALUE = "[redacted]";
 
-const SENSITIVE_KEY_NAMES: ReadonlySet<string> = new Set([
-  "devicetoken",
-  "token",
-  "accesstoken",
-  "refreshtoken",
-  "idtoken",
-  "sessiontoken",
-  "apikey",
-  "xavalaapikey",
-  "secret",
-  "clientsecret",
-  "password",
-  "passwd",
-  "pwd",
-  "credentials",
-  "credential",
-  "authorization",
-  "privatekey",
-  "privatekeyid",
-  "awssecretaccesskey",
-  "secretaccesskey",
-  // AWS STS / access keys embedded in arbitrary config blobs (e.g. fleet
-  // `metadata` or rule `actions`). `aws_session_token` normalises to
-  // `awssessiontoken`, NOT `sessiontoken`, so it must be listed explicitly.
-  "awssessiontoken",
-  "awsaccesskeyid",
-  "accesskeyid",
-]);
-
-const SENSITIVE_KEY_SUFFIXES: readonly (readonly string[])[] = [
-  ["token"],
-  ["jwt"],
-  ["api", "key"],
-  ["auth", "json", "content"],
-  ["auth", "header"],
-  ["authorization", "header"],
-  ["secret"],
-  ["password"],
-  ["passwd"],
-  ["pwd"],
-  ["credentials"],
-  ["credential"],
-  ["authorization"],
-  ["secret", "key"],
-  ["private", "key"],
-  ["private", "key", "id"],
-  ["secret", "access", "key"],
-  ["access", "key"],
-  ["access", "key", "id"],
-];
-
-function normaliseKey(key: string): string {
-  return key.toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-
-function keyWords(key: string): string[] {
-  return key
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean);
-}
-
-export function isSensitiveOutputKey(key: string): boolean {
-  if (SENSITIVE_KEY_NAMES.has(normaliseKey(key))) return true;
-  const words = keyWords(key);
-  return SENSITIVE_KEY_SUFFIXES.some(
-    (suffix) =>
-      suffix.length <= words.length &&
-      suffix.every(
-        (word, index) => words[words.length - suffix.length + index] === word,
-      ),
-  );
-}
+/** Field-name matching is shared with the SDK so both redact the same names. */
+export const isSensitiveOutputKey = isSensitiveKey;
 
 /**
  * Return a deep copy of `value` with any value under a sensitive key replaced by

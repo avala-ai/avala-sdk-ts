@@ -8,6 +8,7 @@ import type {
   SequenceOutcomeSourceMetadata,
   SequenceOutcomeType,
 } from "../types.js";
+import { encodePathSegment } from "../path.js";
 import { BaseResource } from "./base.js";
 
 export interface SetSequenceOutcomeSubtask {
@@ -101,7 +102,7 @@ const LEAKAGE_KEYS: Record<keyof SequenceOutcomeLeakageGroups, string> = {
 };
 
 function outcomePath(owner: string, slug: string, sequenceUid: string): string {
-  return `/datasets/${owner}/${slug}/sequences/${sequenceUid}/outcome/`;
+  return `/datasets/${encodePathSegment(owner, "owner")}/${encodePathSegment(slug, "slug")}/sequences/${encodePathSegment(sequenceUid, "sequenceUid")}/outcome/`;
 }
 
 function joinFilter(value: OneOrMany<string> | undefined): string | undefined {
@@ -192,7 +193,7 @@ export class SequenceOutcomesResource extends BaseResource {
     }
     if (options?.limit !== undefined) params.limit = String(options.limit);
     return this.http.requestPage<SequenceOutcome>(
-      `/datasets/${owner}/${slug}/sequence-outcomes/`,
+      `/datasets/${encodePathSegment(owner, "owner")}/${encodePathSegment(slug, "slug")}/sequence-outcomes/`,
       Object.keys(params).length > 0 ? params : undefined,
     );
   }

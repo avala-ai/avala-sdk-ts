@@ -1,4 +1,5 @@
 import type { CursorPage, Task } from "../types.js";
+import { encodePathSegment } from "../path.js";
 import { BaseResource } from "./base.js";
 
 export class TasksResource extends BaseResource {
@@ -17,6 +18,6 @@ export class TasksResource extends BaseResource {
   }
 
   async get(uid: string): Promise<Task> {
-    return this.http.requestSingle<Task>(`/tasks/${uid}/`);
+    return this.http.requestSingle<Task>(`/tasks/${encodePathSegment(uid, "uid")}/`);
   }
 }

@@ -3,6 +3,7 @@ import type {
   ToolCallback,
   CallToolResult,
 } from "@modelcontextprotocol/server";
+import { encodePathSegment } from "@avala-ai/sdk";
 import { z } from "zod";
 import type { GetClient } from "./client.js";
 import type { AssetHandleService } from "./assetHandles.js";
@@ -256,23 +257,6 @@ function assetizeCatalogResult(
   return definition.assetize(value, args, handles);
 }
 
-function encodePathSegment(value: unknown, key: string): string {
-  if (typeof value !== "string" && typeof value !== "number") {
-    throw new Error(`Path argument '${key}' must be a string or number.`);
-  }
-
-  const text = String(value);
-  if (
-    text === "" ||
-    text === "." ||
-    text === ".." ||
-    /[/\\\r\n\0]/.test(text)
-  ) {
-    throw new Error(`Path argument '${key}' is not a valid URL path segment.`);
-  }
-  return encodeURIComponent(text);
-}
-
 export function renderCatalogPath(
   template: string,
   args: Record<string, unknown>,
@@ -292,7 +276,7 @@ export function renderCatalogPath(
 
   const rendered = template.replace(
     /\{([A-Za-z][A-Za-z0-9]*)\}/g,
-    (_placeholder, key: string) => encodePathSegment(args[key], key),
+    (_placeholder, key: string) => encodePathSegment(args[key] as string | number, key),
   );
   if (rendered.includes("{") || rendered.includes("}")) {
     throw new Error(

@@ -1,6 +1,5 @@
 /**
- * Two ratchets from the adversarial review of the one-time-secret redaction
- * (AVALA-SEC-2026-0119 follow-up).
+ * Two ratchets for one-time credential redaction.
  *
  * 1. Redaction runs BEFORE the MCP SDK validates `structuredContent` against
  *    the tool's `outputSchema` (confirmed in @modelcontextprotocol/server:

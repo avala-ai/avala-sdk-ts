@@ -232,7 +232,7 @@ describe("storage tools — read-only mode (allowMutations=false)", () => {
     expect(server.getHandler("list_storage_configs")).toBeDefined();
   });
 
-  // AVALA-SEC-2026-0010: test_storage_config triggers a state-changing POST
+  // test_storage_config triggers a state-changing POST
   // (storageConfigs.test), so it must NOT be exposed in read-only mode.
   it("does not expose test_storage_config or any mutation tool", () => {
     expect(server.getHandler("test_storage_config")).toBeUndefined();

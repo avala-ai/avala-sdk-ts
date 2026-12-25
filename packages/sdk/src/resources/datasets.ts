@@ -12,6 +12,7 @@ import type {
   Quat,
   Vec3,
 } from "../types.js";
+import { encodePathSegment } from "../path.js";
 import { BaseResource } from "./base.js";
 
 function buildFrame(frames: Record<string, unknown>[], frameIdx: number, sequenceUid: string): DatasetFrame {
@@ -161,7 +162,7 @@ export class DatasetsResource extends BaseResource {
   }
 
   async get(uid: string): Promise<Dataset> {
-    return this.http.requestSingle<Dataset>(`/datasets/${uid}/`);
+    return this.http.requestSingle<Dataset>(`/datasets/${encodePathSegment(uid, "uid")}/`);
   }
 
   async listItems(
@@ -173,13 +174,13 @@ export class DatasetsResource extends BaseResource {
     if (options?.limit !== undefined) params.limit = String(options.limit);
     if (options?.cursor !== undefined) params.cursor = options.cursor;
     return this.http.requestPage<DatasetItem>(
-      `/datasets/${owner}/${slug}/items/`,
+      `/datasets/${encodePathSegment(owner, "owner")}/${encodePathSegment(slug, "slug")}/items/`,
       Object.keys(params).length > 0 ? params : undefined,
     );
   }
 
   async getItem(owner: string, slug: string, itemUid: string): Promise<DatasetItem> {
-    return this.http.requestSingle<DatasetItem>(`/datasets/${owner}/${slug}/items/${itemUid}/`);
+    return this.http.requestSingle<DatasetItem>(`/datasets/${encodePathSegment(owner, "owner")}/${encodePathSegment(slug, "slug")}/items/${encodePathSegment(itemUid, "itemUid")}/`);
   }
 
   async listSequences(
@@ -191,13 +192,13 @@ export class DatasetsResource extends BaseResource {
     if (options?.limit !== undefined) params.limit = String(options.limit);
     if (options?.cursor !== undefined) params.cursor = options.cursor;
     return this.http.requestPage<DatasetSequence>(
-      `/datasets/${owner}/${slug}/sequences/`,
+      `/datasets/${encodePathSegment(owner, "owner")}/${encodePathSegment(slug, "slug")}/sequences/`,
       Object.keys(params).length > 0 ? params : undefined,
     );
   }
 
   async getSequence(owner: string, slug: string, sequenceUid: string): Promise<DatasetSequence> {
-    return this.http.requestSingle<DatasetSequence>(`/datasets/${owner}/${slug}/sequences/${sequenceUid}/`);
+    return this.http.requestSingle<DatasetSequence>(`/datasets/${encodePathSegment(owner, "owner")}/${encodePathSegment(slug, "slug")}/sequences/${encodePathSegment(sequenceUid, "sequenceUid")}/`);
   }
 
   /**
@@ -226,6 +227,6 @@ export class DatasetsResource extends BaseResource {
    * presence, S3 prefix, any issues detected).
    */
   async getHealth(owner: string, slug: string): Promise<DatasetHealth> {
-    return this.http.requestSingle<DatasetHealth>(`/datasets/${owner}/${slug}/health/`);
+    return this.http.requestSingle<DatasetHealth>(`/datasets/${encodePathSegment(owner, "owner")}/${encodePathSegment(slug, "slug")}/health/`);
   }
 }
